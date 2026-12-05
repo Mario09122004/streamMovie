@@ -1,74 +1,87 @@
 import 'package:flutter/material.dart';
 
-import 'core/constants/api_constants.dart';
+import 'components/common/loading_indicator.dart';
+import 'core/app_scope.dart';
 import 'core/theme/app_theme.dart';
+import 'views/auth/login_view.dart';
+import 'views/home/main_shell_view.dart';
 
 void main() {
   runApp(const MoviesApp());
 }
 
-class MoviesApp extends StatelessWidget {
-  const MoviesApp({super.key});
+class MoviesApp extends StatefulWidget {
+  const MoviesApp({super.key, this.skipSessionRestore = false});
+
+  final bool skipSessionRestore;
 
   @override
-  Widget build(BuildContext context) {
-    return MaterialApp(
-      title: 'Movies App',
-      debugShowCheckedModeBanner: false,
-      theme: AppTheme.lightTheme,
-      darkTheme: AppTheme.darkTheme,
-      themeMode: ThemeMode.dark,
-      home: const InitialHomeScreen(),
-    );
-  }
+  State<MoviesApp> createState() => _MoviesAppState();
 }
 
-class InitialHomeScreen extends StatelessWidget {
-  const InitialHomeScreen({super.key});
+class _MoviesAppState extends State<MoviesApp> {
+  late final AppDependencies _deps;
+  final GlobalKey<NavigatorState> _navigatorKey = GlobalKey<NavigatorState>();
+  final GlobalKey<ScaffoldMessengerState> _messengerKey =
+      GlobalKey<ScaffoldMessengerState>();
+  bool _wasAuthenticated = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _deps = AppDependencies();
+    _deps.authController.addListener(_onAuthStateChanged);
+    if (!widget.skipSessionRestore) {
+      _deps.authController.restoreSession();
+    }
+  }
+
+  void _onAuthStateChanged() {
+    final isAuth = _deps.authController.isAuthenticated;
+    if (_wasAuthenticated != isAuth) {
+      _messengerKey.currentState?.clearSnackBars();
+      _navigatorKey.currentState?.popUntil((route) => route.isFirst);
+    }
+    if (_wasAuthenticated && !isAuth) {
+      _deps.favoritesController.clear();
+      _deps.notificationsController.clear();
+      _deps.navigationController.reset();
+    }
+    _wasAuthenticated = isAuth;
+  }
+
+  @override
+  void dispose() {
+    _deps.authController.removeListener(_onAuthStateChanged);
+    _deps.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('Movies App'),
-      ),
-      body: Center(
-        child: Padding(
-          padding: const EdgeInsets.all(24),
-          child: Card(
-            child: Padding(
-              padding: const EdgeInsets.all(24),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Icon(
-                    Icons.local_movies_rounded,
-                    size: 56,
-                    color: theme.colorScheme.primary,
-                  ),
-                  const SizedBox(height: 16),
-                  Text(
-                    'Movies App',
-                    style: theme.textTheme.headlineMedium,
-                  ),
-                  const SizedBox(height: 8),
-                  Text(
-                    'Arquitectura base lista para cartelera, cines, eventos y reservaciones.',
-                    style: theme.textTheme.bodyMedium,
-                    textAlign: TextAlign.center,
-                  ),
-                  const SizedBox(height: 16),
-                  Text(
-                    'API Base: ${ApiConstants.baseUrl}',
-                    style: theme.textTheme.bodySmall,
-                    textAlign: TextAlign.center,
-                  ),
-                ],
-              ),
-            ),
-          ),
+    return AppScope(
+      deps: _deps,
+      child: MaterialApp(
+        navigatorKey: _navigatorKey,
+        scaffoldMessengerKey: _messengerKey,
+        title: 'CineHUB',
+        debugShowCheckedModeBanner: false,
+        theme: AppTheme.lightTheme,
+        darkTheme: AppTheme.darkTheme,
+        themeMode: ThemeMode.dark,
+        home: ListenableBuilder(
+          listenable: _deps.authController,
+          builder: (context, _) {
+            if (!widget.skipSessionRestore &&
+                _deps.authController.isInitializing) {
+              return const Scaffold(
+                body: LoadingIndicator(message: 'Iniciando CineHUB...'),
+              );
+            }
+            return _deps.authController.isAuthenticated
+                ? const MainShellView()
+                : LoginView(preloadPosters: !widget.skipSessionRestore);
+          },
         ),
       ),
     );

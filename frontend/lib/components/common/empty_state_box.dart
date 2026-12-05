@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 
-class EmptyStateWidget extends StatelessWidget {
-  const EmptyStateWidget({
+import '../../core/theme/app_theme.dart';
+
+class EmptyStateBox extends StatelessWidget {
+  const EmptyStateBox({
     super.key,
     required this.title,
     this.message,
@@ -19,10 +21,9 @@ class EmptyStateWidget extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-
     return Center(
       child: Padding(
-        padding: const EdgeInsets.all(24),
+        padding: const EdgeInsets.all(AppSpacing.xl),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
@@ -31,26 +32,15 @@ class EmptyStateWidget extends StatelessWidget {
               size: 56,
               color: theme.colorScheme.onSurface.withValues(alpha: 0.45),
             ),
-            const SizedBox(height: 16),
-            Text(
-              title,
-              style: theme.textTheme.titleLarge,
-              textAlign: TextAlign.center,
-            ),
+            const SizedBox(height: AppSpacing.lg),
+            Text(title, style: theme.textTheme.titleLarge, textAlign: TextAlign.center),
             if (message != null) ...[
-              const SizedBox(height: 8),
-              Text(
-                message!,
-                style: theme.textTheme.bodyMedium,
-                textAlign: TextAlign.center,
-              ),
+              const SizedBox(height: AppSpacing.sm),
+              Text(message!, style: theme.textTheme.bodyMedium, textAlign: TextAlign.center),
             ],
             if (actionLabel != null && onAction != null) ...[
-              const SizedBox(height: 20),
-              ElevatedButton(
-                onPressed: onAction,
-                child: Text(actionLabel!),
-              ),
+              const SizedBox(height: AppSpacing.lg),
+              ElevatedButton(onPressed: onAction, child: Text(actionLabel!)),
             ],
           ],
         ),
