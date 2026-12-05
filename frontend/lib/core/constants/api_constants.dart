@@ -16,19 +16,35 @@ class ApiConstants {
   static const Duration requestTimeout = Duration(seconds: 15);
   static const String tokenStorageKey = 'auth_access_token';
 
-  // Endpoints
+  // Public & User Endpoints
   static const String health = '/health';
   static const String authRegister = '/auth/register';
   static const String authLogin = '/auth/login';
   static const String authLogout = '/auth/logout';
   static const String usersMe = '/users/me';
   static const String movies = '/movies';
+  static const String moviesUpcoming = '/movies/upcoming';
+  static const String moviesSearch = '/movies/search';
   static const String genres = '/genres';
+  static const String recommendations = '/recommendations';
   static const String events = '/events';
   static const String cinemas = '/cinemas';
   static const String showtimes = '/showtimes';
   static const String favorites = '/favorites';
   static const String reviews = '/reviews';
   static const String reservations = '/reservations';
-}
+  static const String myReservations = '/reservations/me';
+  static const String notifications = '/notifications';
+  static const String notificationsReadAll = '/notifications/read-all';
+  static const String notificationReminders = '/notifications/reminders';
 
+  // Admin Endpoints
+  static const String adminStats = '/admin/stats';
+  static const String adminTmdbSearch = '/admin/tmdb/search';
+  static const String adminImportTmdb = '/admin/movies/import-tmdb';
+  static const String adminMovies = '/admin/movies';
+  static const String adminEvents = '/admin/events';
+  static const String adminRooms = '/admin/rooms';
+  static const String adminShowtimes = '/admin/showtimes';
+  static const String adminValidateTicket = '/admin/tickets/validate';
+}
