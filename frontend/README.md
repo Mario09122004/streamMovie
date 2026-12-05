@@ -1,6 +1,6 @@
-# movies_app
+# CineHUB (`frontend`)
 
-A new Flutter project.
+Aplicación multiplataforma **CineHUB** construida con Flutter.
 
 ## Getting Started
 

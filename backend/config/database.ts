@@ -12,7 +12,9 @@ const dbConfig = defineConfig({
         user: env.get('DB_USER'),
         password: env.get('DB_PASSWORD'),
         database: env.get('DB_DATABASE'),
-      },
+        // Needed for local MySQL 8.4 Docker container using caching_sha2_password without TLS
+        allowPublicKeyRetrieval: true,
+      } as Record<string, unknown>,
       migrations: {
         naturalSort: true,
         paths: ['database/migrations'],

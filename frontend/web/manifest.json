@@ -1,11 +1,11 @@
 {
-    "name": "movies_app",
-    "short_name": "movies_app",
+    "name": "CineHUB",
+    "short_name": "CineHUB",
     "start_url": ".",
     "display": "standalone",
-    "background_color": "#0175C2",
-    "theme_color": "#0175C2",
-    "description": "A new Flutter project.",
+    "background_color": "#0A0A0C",
+    "theme_color": "#E50914",
+    "description": "CineHUB — Cartelera, próximos estrenos, eventos y reserva de boletos de cine.",
     "orientation": "portrait-primary",
     "prefer_related_applications": false,
     "icons": [

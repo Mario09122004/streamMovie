@@ -1,0 +1,250 @@
+import 'package:flutter/material.dart';
+
+import '../../components/booking/date_selector_bar.dart';
+import '../../components/common/authenticated_page_scaffold.dart';
+import '../../components/common/error_state_box.dart';
+import '../../components/common/loading_indicator.dart';
+import '../../components/common/max_width_container.dart';
+import '../../components/movies/cinematic_detail_header.dart';
+import '../../components/movies/compact_showtime_chips.dart';
+import '../../components/movies/review_card.dart';
+import '../../components/movies/trailer_section_card.dart';
+import '../../components/movies/write_review_dialog.dart';
+import '../../controllers/movie_detail_controller.dart';
+import '../../core/app_scope.dart';
+import '../../core/theme/app_colors.dart';
+import '../../core/theme/app_theme.dart';
+import '../../models/review_model.dart';
+import '../../models/showtime_model.dart';
+import '../reservations/seat_selection_view.dart';
+
+class MovieDetailView extends StatefulWidget {
+  const MovieDetailView({super.key, required this.movieId});
+
+  final int movieId;
+
+  @override
+  State<MovieDetailView> createState() => _MovieDetailViewState();
+}
+
+class _MovieDetailViewState extends State<MovieDetailView> {
+  late MovieDetailController _ctrl;
+  bool _initialized = false;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (!_initialized) {
+      _initialized = true;
+      _ctrl = AppScope.of(context).createMovieDetailController()..loadDetail(widget.movieId);
+    }
+  }
+
+  @override
+  void dispose() {
+    _ctrl.dispose();
+    super.dispose();
+  }
+
+  Future<void> _openReviewDialog(String movieTitle, {ReviewModel? existing}) async {
+    _ctrl.setModalOpen(true);
+    var saved = false;
+    try {
+      saved = await WriteReviewDialog.show(
+        context,
+        movieId: widget.movieId,
+        movieTitle: movieTitle,
+        controller: _ctrl,
+        existingReview: existing,
+      );
+    } finally {
+      _ctrl.setModalOpen(false);
+    }
+    if (saved && mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            existing != null
+                ? '¡Reseña actualizada correctamente!'
+                : '¡Reseña publicada correctamente!',
+          ),
+        ),
+      );
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final favorites = AppScope.of(context).favoritesController;
+    return ListenableBuilder(
+      listenable: Listenable.merge([_ctrl, favorites]),
+      builder: (context, _) {
+        if (_ctrl.isLoading) {
+          return const AuthenticatedPageScaffold(
+            activeTab: 0,
+            mobileTitle: 'Cargando...',
+            body: LoadingIndicator(message: 'Cargando película...'),
+          );
+        }
+        if (_ctrl.errorMessage != null || _ctrl.detail == null) {
+          return AuthenticatedPageScaffold(
+            activeTab: 0,
+            mobileTitle: 'Detalle',
+            body: ErrorStateBox(message: _ctrl.errorMessage ?? 'No disponible', onRetry: () => _ctrl.loadDetail(widget.movieId)),
+          );
+        }
+        final detail = _ctrl.detail!;
+        final isFav = favorites.isFavorite(detail.movie.id);
+        final isWide = MediaQuery.sizeOf(context).width > 800;
+
+        return AuthenticatedPageScaffold(
+          activeTab: 0,
+          mobileTitle: detail.movie.title,
+          body: ListView(
+            padding: const EdgeInsets.only(bottom: AppSpacing.xl),
+            children: [
+              CinematicDetailHeader(
+                movie: detail.movie.copyWith(isFavorite: isFav),
+                onToggleFavorite: () async {
+                  final err = await favorites.toggleFavorite(detail.movie);
+                  if (err != null && context.mounted) {
+                    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(err)));
+                  }
+                },
+                isBusy: favorites.isPending(detail.movie.id),
+              ),
+              const SizedBox(height: AppSpacing.lg),
+              MaxWidthContainer(
+                child: isWide
+                    ? Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Expanded(flex: 3, child: _buildMainInfo(context, detail)),
+                          const SizedBox(width: AppSpacing.xl),
+                          Expanded(flex: 2, child: _buildReviewsSection(context, detail)),
+                        ],
+                      )
+                    : Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          _buildMainInfo(context, detail),
+                          const SizedBox(height: AppSpacing.xl),
+                          _buildReviewsSection(context, detail),
+                        ],
+                      ),
+              ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _buildMainInfo(BuildContext context, MovieDetailModel detail) {
+    final theme = Theme.of(context);
+    final movie = detail.movie;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text('Funciones Disponibles', style: theme.textTheme.titleLarge),
+        const SizedBox(height: AppSpacing.sm),
+        if (movie.status == 'upcoming')
+          Text('Disponible próximamente en cartelera.', style: theme.textTheme.bodyMedium)
+        else ...[
+          DateSelectorBar(
+            dates: _ctrl.availableDates,
+            selectedDate: _ctrl.selectedDate,
+            labelBuilder: _ctrl.formatDateLabel,
+            onSelectDate: _ctrl.selectDate,
+          ),
+          const SizedBox(height: AppSpacing.md),
+          CompactShowtimeChips(
+            showtimes: _ctrl.filteredShowtimes,
+            onSelectShowtime: (st) => Navigator.of(context).push(
+              MaterialPageRoute<void>(builder: (_) => SeatSelectionView(showtimeId: st.id)),
+            ),
+          ),
+        ],
+        const SizedBox(height: AppSpacing.lg),
+        Text('Sinopsis', style: theme.textTheme.titleLarge),
+        const SizedBox(height: AppSpacing.sm),
+        Text(movie.synopsis, style: theme.textTheme.bodyLarge),
+        const SizedBox(height: AppSpacing.xl),
+        TrailerSectionCard(
+          trailerUrl: movie.trailerUrl,
+          backdropUrl: movie.backdropUrl ?? movie.posterUrl,
+          isModalOpen: _ctrl.isModalOpen,
+        ),
+      ],
+    );
+  }
+
+  Widget _buildReviewsSection(BuildContext context, MovieDetailModel detail) {
+    final theme = Theme.of(context);
+    final avg = detail.movie.avgRating ?? 0.0;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            Row(
+              children: [
+                Text('Reseñas', style: theme.textTheme.titleLarge),
+                const SizedBox(width: AppSpacing.sm),
+                const Icon(Icons.star_rounded, size: 16, color: AppColors.star),
+                const SizedBox(width: 2),
+                Text(
+                  '${avg.toStringAsFixed(1)} (${detail.reviews.length})',
+                  style: theme.textTheme.bodyMedium,
+                ),
+              ],
+            ),
+            if (!_ctrl.hasCurrentUserReviewed)
+              OutlinedButton(
+                onPressed: () => _openReviewDialog(detail.movie.title),
+                child: const Text('+ Escribir reseña'),
+              )
+            else
+              Wrap(
+                spacing: AppSpacing.sm,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: [
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md, vertical: AppSpacing.xs),
+                    decoration: BoxDecoration(
+                      color: AppColors.success.withValues(alpha: 0.14),
+                      borderRadius: BorderRadius.circular(20),
+                      border: Border.all(color: AppColors.success.withValues(alpha: 0.5)),
+                    ),
+                    child: Text(
+                      '✓ Ya opinaste',
+                      style: theme.textTheme.labelSmall?.copyWith(color: AppColors.success),
+                    ),
+                  ),
+                  TextButton.icon(
+                    onPressed: () => _openReviewDialog(
+                      detail.movie.title,
+                      existing: _ctrl.currentUserReview,
+                    ),
+                    icon: const Icon(Icons.edit_outlined, size: 15),
+                    label: const Text('Editar mi reseña'),
+                  ),
+                ],
+              ),
+          ],
+        ),
+        const SizedBox(height: AppSpacing.md),
+        if (detail.reviews.isEmpty)
+          Card(
+            child: Padding(
+              padding: const EdgeInsets.all(AppSpacing.lg),
+              child: Text('Aún no hay reseñas. ¡Sé el primero en opinar!', style: theme.textTheme.bodyMedium),
+            ),
+          )
+        else
+          ...detail.reviews.map((r) => ReviewCard(review: r)),
+      ],
+    );
+  }
+}

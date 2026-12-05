@@ -8,15 +8,10 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../constants/api_constants.dart';
 
 class ApiException implements Exception {
-  ApiException({
-    required this.message,
-    this.statusCode,
-    this.details,
-  });
+  ApiException({required this.message, this.statusCode});
 
   final String message;
   final int? statusCode;
-  final dynamic details;
 
   @override
   String toString() => 'ApiException($statusCode): $message';
@@ -43,199 +38,90 @@ class ApiClient {
     await prefs.remove(ApiConstants.tokenStorageKey);
   }
 
-  Future<Map<String, String>> _buildHeaders({
-    Map<String, String>? extraHeaders,
-    bool includeAuth = true,
-  }) async {
+  Future<Map<String, String>> _headers(bool includeAuth) async {
     final headers = <String, String>{
       'Content-Type': 'application/json',
       'Accept': 'application/json',
     };
-
     if (includeAuth) {
       final token = await getToken();
       if (token != null && token.isNotEmpty) {
         headers['Authorization'] = 'Bearer $token';
       }
     }
-
-    if (extraHeaders != null) {
-      headers.addAll(extraHeaders);
-    }
-
     return headers;
   }
 
-  Uri _buildUri(String path, [Map<String, dynamic>? queryParameters]) {
-    final normalizedPath = path.startsWith('/') ? path : '/$path';
-    final uri = Uri.parse('${ApiConstants.baseUrl}$normalizedPath');
-
-    if (queryParameters == null || queryParameters.isEmpty) {
-      return uri;
-    }
-
+  Uri _uri(String path, [Map<String, dynamic>? query]) {
+    final cleanPath = path.startsWith('/') ? path : '/$path';
+    final uri = Uri.parse('${ApiConstants.baseUrl}$cleanPath');
+    if (query == null || query.isEmpty) return uri;
     return uri.replace(
-      queryParameters: queryParameters.map(
-        (key, value) => MapEntry(key, value.toString()),
-      ),
+      queryParameters: query.map((k, v) => MapEntry(k, v.toString())),
     );
   }
 
-  Future<dynamic> get(
-    String path, {
-    Map<String, dynamic>? queryParameters,
-    Map<String, String>? headers,
-    bool includeAuth = true,
-  }) async {
-    return _sendRequest(
-      () async => _httpClient
-          .get(
-            _buildUri(path, queryParameters),
-            headers: await _buildHeaders(
-              extraHeaders: headers,
-              includeAuth: includeAuth,
-            ),
-          )
-          .timeout(ApiConstants.requestTimeout),
-    );
-  }
+  Future<dynamic> get(String path, {Map<String, dynamic>? queryParameters}) =>
+      _send(() async => _httpClient.get(
+            _uri(path, queryParameters),
+            headers: await _headers(true),
+          ));
 
-  Future<dynamic> post(
-    String path, {
-    Object? body,
-    Map<String, dynamic>? queryParameters,
-    Map<String, String>? headers,
-    bool includeAuth = true,
-  }) async {
-    return _sendRequest(
-      () async => _httpClient
-          .post(
-            _buildUri(path, queryParameters),
-            headers: await _buildHeaders(
-              extraHeaders: headers,
-              includeAuth: includeAuth,
-            ),
+  Future<dynamic> post(String path, {Object? body, bool includeAuth = true}) =>
+      _send(() async => _httpClient.post(
+            _uri(path),
+            headers: await _headers(includeAuth),
             body: body != null ? jsonEncode(body) : null,
-          )
-          .timeout(ApiConstants.requestTimeout),
-    );
-  }
+          ));
 
-  Future<dynamic> put(
-    String path, {
-    Object? body,
-    Map<String, dynamic>? queryParameters,
-    Map<String, String>? headers,
-    bool includeAuth = true,
-  }) async {
-    return _sendRequest(
-      () async => _httpClient
-          .put(
-            _buildUri(path, queryParameters),
-            headers: await _buildHeaders(
-              extraHeaders: headers,
-              includeAuth: includeAuth,
-            ),
+  Future<dynamic> put(String path, {Object? body}) =>
+      _send(() async => _httpClient.put(
+            _uri(path),
+            headers: await _headers(true),
             body: body != null ? jsonEncode(body) : null,
-          )
-          .timeout(ApiConstants.requestTimeout),
-    );
-  }
+          ));
 
-  Future<dynamic> patch(
-    String path, {
-    Object? body,
-    Map<String, dynamic>? queryParameters,
-    Map<String, String>? headers,
-    bool includeAuth = true,
-  }) async {
-    return _sendRequest(
-      () async => _httpClient
-          .patch(
-            _buildUri(path, queryParameters),
-            headers: await _buildHeaders(
-              extraHeaders: headers,
-              includeAuth: includeAuth,
-            ),
+  Future<dynamic> patch(String path, {Object? body}) =>
+      _send(() async => _httpClient.patch(
+            _uri(path),
+            headers: await _headers(true),
             body: body != null ? jsonEncode(body) : null,
-          )
-          .timeout(ApiConstants.requestTimeout),
-    );
-  }
+          ));
 
-  Future<dynamic> delete(
-    String path, {
-    Object? body,
-    Map<String, dynamic>? queryParameters,
-    Map<String, String>? headers,
-    bool includeAuth = true,
-  }) async {
-    return _sendRequest(
-      () async => _httpClient
-          .delete(
-            _buildUri(path, queryParameters),
-            headers: await _buildHeaders(
-              extraHeaders: headers,
-              includeAuth: includeAuth,
-            ),
-            body: body != null ? jsonEncode(body) : null,
-          )
-          .timeout(ApiConstants.requestTimeout),
-    );
-  }
+  Future<dynamic> delete(String path) =>
+      _send(() async => _httpClient.delete(
+            _uri(path),
+            headers: await _headers(true),
+          ));
 
-  Future<dynamic> _sendRequest(
-    Future<http.Response> Function() requestFn,
-  ) async {
+  Future<dynamic> _send(Future<http.Response> Function() fn) async {
     try {
-      final response = await requestFn();
-      return _handleResponse(response);
+      final res = await fn().timeout(ApiConstants.requestTimeout);
+      final body = res.body.isNotEmpty ? jsonDecode(res.body) : null;
+      if (res.statusCode >= 200 && res.statusCode < 300) return body;
+      throw ApiException(
+        statusCode: res.statusCode,
+        message: _extractErrorMessage(body, res.statusCode),
+      );
     } on TimeoutException {
-      throw ApiException(
-        message: 'La solicitud excedió el tiempo de espera.',
-      );
+      throw ApiException(message: 'La solicitud excedió el tiempo de espera.');
     } on SocketException {
-      throw ApiException(
-        message: 'No se pudo conectar con el servidor. Verifica tu conexión.',
-      );
+      throw ApiException(message: 'No se pudo conectar con el servidor.');
     } on http.ClientException catch (e) {
       throw ApiException(message: 'Error de red: ${e.message}');
-    } on FormatException {
-      throw ApiException(
-        message: 'La respuesta del servidor no tiene un formato válido.',
-      );
     }
   }
 
-  dynamic _handleResponse(http.Response response) {
-    final decoded =
-        response.body.isNotEmpty ? jsonDecode(response.body) : null;
-
-    if (response.statusCode >= 200 && response.statusCode < 300) {
-      return decoded;
-    }
-
-    String errorMessage = 'Error inesperado del servidor (${response.statusCode}).';
-    if (decoded is Map<String, dynamic>) {
-      if (decoded['message'] is String) {
-        errorMessage = decoded['message'] as String;
-      } else if (decoded['errors'] is List && (decoded['errors'] as List).isNotEmpty) {
-        final firstError = (decoded['errors'] as List).first;
-        if (firstError is Map<String, dynamic> && firstError['message'] is String) {
-          errorMessage = firstError['message'] as String;
+  String _extractErrorMessage(dynamic body, int statusCode) {
+    if (body is Map<String, dynamic>) {
+      if (body['message'] is String) return body['message'] as String;
+      if (body['errors'] is List && (body['errors'] as List).isNotEmpty) {
+        final first = (body['errors'] as List).first;
+        if (first is Map<String, dynamic> && first['message'] is String) {
+          return first['message'] as String;
         }
       }
     }
-
-    throw ApiException(
-      statusCode: response.statusCode,
-      message: errorMessage,
-      details: decoded,
-    );
-  }
-
-  void dispose() {
-    _httpClient.close();
+    return 'Error del servidor ($statusCode).';
   }
 }
-
