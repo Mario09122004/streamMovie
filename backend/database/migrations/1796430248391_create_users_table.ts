@@ -9,6 +9,10 @@ export default class extends BaseSchema {
       table.string('full_name').nullable()
       table.string('email', 254).notNullable().unique()
       table.string('password').notNullable()
+      table.enum('role', ['user', 'admin']).notNullable().defaultTo('user')
+      table.string('phone', 30).nullable()
+      table.string('avatar_url', 500).nullable()
+      table.json('preferred_genres').nullable()
 
       table.timestamp('created_at').notNullable()
       table.timestamp('updated_at').nullable()
