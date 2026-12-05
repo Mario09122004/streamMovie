@@ -14,15 +14,17 @@
     "typecheck": "tsc --noEmit"
   },
   "imports": {
-    "#controllers/*": "./app/controllers/*.js",
+    "#core/*": "./app/core/*.js",
+    "#infrastructure/*": "./app/infrastructure/*.js",
+    "#controllers/*": "./app/infrastructure/http/controllers/*.js",
     "#exceptions/*": "./app/exceptions/*.js",
-    "#models/*": "./app/models/*.js",
+    "#models/*": "./app/infrastructure/database/lucid/models/*.js",
     "#mails/*": "./app/mails/*.js",
     "#services/*": "./app/services/*.js",
     "#listeners/*": "./app/listeners/*.js",
     "#events/*": "./app/events/*.js",
-    "#middleware/*": "./app/middleware/*.js",
-    "#validators/*": "./app/validators/*.js",
+    "#middleware/*": "./app/infrastructure/http/middleware/*.js",
+    "#validators/*": "./app/infrastructure/http/validators/*.js",
     "#providers/*": "./providers/*.js",
     "#policies/*": "./app/policies/*.js",
     "#abilities/*": "./app/abilities/*.js",
@@ -62,8 +64,8 @@
   },
   "hotHook": {
     "boundaries": [
-      "./app/controllers/**/*.ts",
-      "./app/middleware/*.ts"
+      "./app/infrastructure/http/controllers/**/*.ts",
+      "./app/infrastructure/http/middleware/*.ts"
     ]
   },
   "prettier": "@adonisjs/prettier-config"
