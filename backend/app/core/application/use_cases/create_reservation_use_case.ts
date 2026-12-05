@@ -1,0 +1,37 @@
+import type { ReservationEntity } from '#core/domain/entities/booking_entity'
+import { DomainError } from '#core/domain/errors/domain_error'
+import { ResourceNotFoundError } from '#core/domain/errors/resource_not_found_error'
+import type { ReservationRepositoryPort } from '#core/application/ports/repositories/reservation_repository_port'
+
+export class CreateReservationUseCase {
+  constructor(private readonly reservations: ReservationRepositoryPort) {}
+
+  async execute(userId: number, showtimeId: number, seatIds: number[]): Promise<ReservationEntity> {
+    const uniqueSeatIds = [...new Set(seatIds)]
+    if (uniqueSeatIds.length === 0) {
+      throw new DomainError('Debes seleccionar al menos un asiento.', 'EMPTY_SEATS', 400)
+    }
+    return this.reservations.createBooking(userId, showtimeId, uniqueSeatIds)
+  }
+}
+
+export class ListMyReservationsUseCase {
+  constructor(private readonly reservations: ReservationRepositoryPort) {}
+
+  async execute(userId: number): Promise<ReservationEntity[]> {
+    return this.reservations.findByUserId(userId)
+  }
+}
+
+export class CancelReservationUseCase {
+  constructor(private readonly reservations: ReservationRepositoryPort) {}
+
+  async execute(userId: number, reservationId: number): Promise<ReservationEntity> {
+    const cancelled = await this.reservations.cancelBooking(userId, reservationId)
+    if (!cancelled) {
+      throw new ResourceNotFoundError('Reservación no encontrada.')
+    }
+    return cancelled
+  }
+}
+
