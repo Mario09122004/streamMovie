@@ -105,8 +105,9 @@ class MoviesController extends ChangeNotifier {
     _errorMessage = null;
     notifyListeners();
     try {
+      final hasSearch = _searchQuery.trim().isNotEmpty;
       _nowPlaying = await _service.getMovies(
-        status: 'now_playing',
+        status: hasSearch ? null : 'now_playing',
         search: _searchQuery,
         genreId: _selectedGenreId,
         year: _selectedYear,
@@ -157,8 +158,9 @@ class MoviesController extends ChangeNotifier {
 
   void onSearchChanged(String query) {
     _searchQuery = query;
+    notifyListeners();
     _debounce?.cancel();
-    _debounce = Timer(const Duration(milliseconds: 400), fetchNowPlaying);
+    _debounce = Timer(const Duration(milliseconds: 250), fetchNowPlaying);
   }
 
   void selectGenre(int? genreId) {
