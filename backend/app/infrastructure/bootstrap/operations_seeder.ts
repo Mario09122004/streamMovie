@@ -39,7 +39,7 @@ export class OperationsSeeder {
     await this.createMissingCategoryEvents(cinemas, movies, existingTypes)
   }
 
-  async ensureShowtimesForActiveMovies(): Promise<number> {
+  async ensureShowtimesForActiveMovies(windowDays = 5): Promise<number> {
     const cinemas = await Cinema.query().orderBy('id', 'asc')
     const preferredCinemaIds = cinemas
       .filter(
@@ -56,12 +56,28 @@ export class OperationsSeeder {
     const activeMovies = await Movie.query().where('status', 'now_playing').orderBy('id', 'asc')
     if (activeMovies.length === 0) return 0
 
-    const todayStart = DateTime.now().startOf('day')
-    const futureRows = await Showtime.query()
+    const now = DateTime.now()
+    const todayStart = now.startOf('day')
+    const nowCutoff = now.minus({ hours: 1 })
+    const windowEnd = todayStart.plus({ days: windowDays })
+
+    const existingRows = await Showtime.query()
       .where('isActive', true)
       .where('startsAt', '>=', todayStart.toSQL()!)
-      .select('movieId')
-    const moviesWithFuture = new Set(futureRows.map((r) => r.movieId))
+      .where('startsAt', '<', windowEnd.toSQL()!)
+      .select('movieId', 'startsAt')
+
+    const slotsByMovieDay = new Map<string, Set<string>>()
+    for (const row of existingRows) {
+      if (!row.startsAt) continue
+      const dateKey = row.startsAt.toISODate()
+      if (!dateKey) continue
+      if (dateKey === todayStart.toISODate() && row.startsAt < nowCutoff) continue
+      const mapKey = `${row.movieId}_${dateKey}`
+      const set = slotsByMovieDay.get(mapKey) ?? new Set<string>()
+      set.add(row.startsAt.toFormat('HH:mm'))
+      slotsByMovieDay.set(mapKey, set)
+    }
 
     const slots = [
       { hour: 14, minute: 30 },
@@ -83,23 +99,37 @@ export class OperationsSeeder {
     }
 
     let created = 0
-    for (const [idx, movie] of activeMovies.entries()) {
-      if (moviesWithFuture.has(movie.id)) continue
-      for (let s = 0; s < 4; s++) {
-        const dayOffset = s < 2 ? 0 : 1
-        const room = rooms[(idx + s) % rooms.length]
-        const format = formatMap[room.roomType] ?? '2D'
-        const slot = slots[(idx + s) % slots.length]
-        const startsAt = todayStart.plus({ days: dayOffset }).set(slot).toISO()!
-        await this.showtimes.createShowtime({
-          movieId: movie.id,
-          roomId: room.id,
-          startsAt,
-          language: (idx + s) % 2 === 0 ? 'SUB' : 'DOB',
-          format,
-          price: priceMap[format],
-        })
-        created++
+    const targetPerDay = 2
+    for (let dayOffset = 0; dayOffset < windowDays; dayOffset++) {
+      const dayDate = todayStart.plus({ days: dayOffset })
+      const dateKey = dayDate.toISODate()!
+      for (const [idx, movie] of activeMovies.entries()) {
+        const mapKey = `${movie.id}_${dateKey}`
+        const daySet = slotsByMovieDay.get(mapKey) ?? new Set<string>()
+        if (daySet.size >= targetPerDay) continue
+
+        for (let s = 0; s < slots.length && daySet.size < targetPerDay; s++) {
+          const slot = slots[(idx + dayOffset + s) % slots.length]
+          const startsAtDt = dayDate.set(slot)
+          if (dayOffset === 0 && startsAtDt < nowCutoff) continue
+
+          const slotKey = startsAtDt.toFormat('HH:mm')
+          if (daySet.has(slotKey)) continue
+
+          const room = rooms[(idx + dayOffset + s) % rooms.length]
+          const format = formatMap[room.roomType] ?? '2D'
+          await this.showtimes.createShowtime({
+            movieId: movie.id,
+            roomId: room.id,
+            startsAt: startsAtDt.toISO()!,
+            language: (idx + dayOffset + s) % 2 === 0 ? 'SUB' : 'DOB',
+            format,
+            price: priceMap[format],
+          })
+          daySet.add(slotKey)
+          slotsByMovieDay.set(mapKey, daySet)
+          created++
+        }
       }
     }
     return created
