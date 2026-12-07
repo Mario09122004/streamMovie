@@ -13,6 +13,7 @@ import type {
   UpdateMovieInput,
 } from '#core/application/ports/repositories/movie_repository_port'
 import type { MovieCatalogProviderPort } from '#core/application/ports/services/movie_catalog_provider_port'
+import type { ShowtimeReplenisherPort } from '#core/application/ports/services/showtime_replenisher_port'
 import type { SocialRepositoryPort } from '#core/application/ports/repositories/social_repository_port'
 
 export class SearchTmdbUseCase {
@@ -31,7 +32,8 @@ export class ImportTmdbMovieUseCase {
   constructor(
     private readonly movies: MovieRepositoryPort,
     private readonly catalog: MovieCatalogProviderPort,
-    private readonly social?: SocialRepositoryPort
+    private readonly social?: SocialRepositoryPort,
+    private readonly replenisher?: ShowtimeReplenisherPort
   ) {}
 
   async execute(input: {
@@ -80,6 +82,9 @@ export class ImportTmdbMovieUseCase {
       })
     }
 
+    if (created.status === 'now_playing') {
+      await this.replenisher?.ensureFreshWindow(true)
+    }
     return created
   }
 }
@@ -87,7 +92,8 @@ export class ImportTmdbMovieUseCase {
 export class ManageAdminCatalogUseCase {
   constructor(
     private readonly movies: MovieRepositoryPort,
-    private readonly social?: SocialRepositoryPort
+    private readonly social?: SocialRepositoryPort,
+    private readonly replenisher?: ShowtimeReplenisherPort
   ) {}
 
   async createMovie(input: SaveMovieInput): Promise<MovieEntity> {
@@ -108,12 +114,18 @@ export class ManageAdminCatalogUseCase {
         relatedMovieId: created.id,
       })
     }
+    if (created.status === 'now_playing') {
+      await this.replenisher?.ensureFreshWindow(true)
+    }
     return created
   }
 
   async updateMovie(movieId: number, input: UpdateMovieInput): Promise<MovieEntity> {
     const updated = await this.movies.update(movieId, input)
     if (!updated) throw new ResourceNotFoundError('Película no encontrada.')
+    if (updated.status === 'now_playing') {
+      await this.replenisher?.ensureFreshWindow(true)
+    }
     return updated
   }
 

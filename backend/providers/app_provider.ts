@@ -12,6 +12,12 @@ export default class AppProvider {
     if (this.app.getEnvironment() === 'web') {
       const container = await this.app.container.make(AppContainer)
       await container.bootstrapService.run()
+      container.bootstrapService.startShowtimeScheduler()
     }
+  }
+
+  async shutdown() {
+    const container = await this.app.container.make(AppContainer)
+    container.bootstrapService.stopShowtimeScheduler()
   }
 }

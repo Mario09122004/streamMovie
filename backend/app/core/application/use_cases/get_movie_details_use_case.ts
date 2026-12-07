@@ -5,13 +5,18 @@ import type {
 } from '#core/domain/entities/movie_entity'
 import { ResourceNotFoundError } from '#core/domain/errors/resource_not_found_error'
 import type { MovieRepositoryPort } from '#core/application/ports/repositories/movie_repository_port'
+import type { ShowtimeReplenisherPort } from '#core/application/ports/services/showtime_replenisher_port'
 import type { SocialRepositoryPort } from '#core/application/ports/repositories/social_repository_port'
 import type { UserRepositoryPort } from '#core/application/ports/repositories/user_repository_port'
 
 export class GetMovieDetailsUseCase {
-  constructor(private readonly movies: MovieRepositoryPort) {}
+  constructor(
+    private readonly movies: MovieRepositoryPort,
+    private readonly replenisher?: ShowtimeReplenisherPort
+  ) {}
 
   async execute(movieId: number, userId?: number | null): Promise<MovieDetailEntity> {
+    await this.replenisher?.ensureFreshWindow()
     const movie = await this.movies.findById(movieId, userId)
     if (!movie) {
       throw new ResourceNotFoundError('Película no encontrada.')

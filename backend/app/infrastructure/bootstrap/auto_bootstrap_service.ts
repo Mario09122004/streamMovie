@@ -15,6 +15,10 @@ export interface CatalogSyncResult {
 
 export class AutoBootstrapService {
   private static running = false
+  private static replenishInFlight: Promise<number> | null = null
+  private static lastCheckedDate: string | null = null
+  private static lastCheckedAtMs = 0
+  private schedulerTimer: ReturnType<typeof setInterval> | null = null
 
   constructor(
     private readonly users: UserRepositoryPort,
@@ -43,15 +47,58 @@ export class AutoBootstrapService {
 
       await this.operationsSeeder.seedIfEmpty(seededMovies, demoUserId)
       await this.operationsSeeder.ensureDefaultEvents()
-      const showtimesAdded = await this.operationsSeeder.ensureShowtimesForActiveMovies()
-      if (showtimesAdded > 0) {
-        logger.info(`[Auto-Bootstrap] Funciones generadas para cartelera activa: ${showtimesAdded}`)
-      }
+      await this.ensureShowtimeWindow(true)
     } catch (error) {
       logger.error({ err: error }, '[Auto-Bootstrap] Error durante la inicialización')
     } finally {
       AutoBootstrapService.running = false
     }
+  }
+
+  async ensureShowtimeWindow(force = false): Promise<number> {
+    const todayKey = DateTime.now().toISODate()!
+    const elapsedMs = Date.now() - AutoBootstrapService.lastCheckedAtMs
+    const isFresh =
+      !force &&
+      AutoBootstrapService.lastCheckedDate === todayKey &&
+      elapsedMs < 15 * 60_000
+    if (isFresh) return 0
+
+    if (AutoBootstrapService.replenishInFlight) {
+      return AutoBootstrapService.replenishInFlight
+    }
+
+    AutoBootstrapService.replenishInFlight = (async () => {
+      try {
+        const added = await this.operationsSeeder.ensureShowtimesForActiveMovies(5)
+        AutoBootstrapService.lastCheckedDate = todayKey
+        AutoBootstrapService.lastCheckedAtMs = Date.now()
+        if (added > 0) {
+          logger.info(`[Auto-Bootstrap] Ventana deslizante (5 días): +${added} funciones generadas`)
+        }
+        return added
+      } finally {
+        AutoBootstrapService.replenishInFlight = null
+      }
+    })()
+
+    return AutoBootstrapService.replenishInFlight
+  }
+
+  startShowtimeScheduler(): void {
+    if (this.schedulerTimer) return
+    this.schedulerTimer = setInterval(() => {
+      this.ensureShowtimeWindow(false).catch((err) =>
+        logger.error({ err }, '[ShowtimeScheduler] Error al reponer funciones')
+      )
+    }, 60 * 60 * 1000)
+    this.schedulerTimer.unref()
+  }
+
+  stopShowtimeScheduler(): void {
+    if (!this.schedulerTimer) return
+    clearInterval(this.schedulerTimer)
+    this.schedulerTimer = null
   }
 
   async syncExpandedCatalog(targetTotal = 28): Promise<CatalogSyncResult> {

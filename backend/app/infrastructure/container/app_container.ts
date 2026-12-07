@@ -94,7 +94,9 @@ export class AppContainer {
   readonly listMovies = new ListMoviesUseCase(this.movieRepo)
   readonly listUpcomingMovies = new ListUpcomingMoviesUseCase(this.movieRepo)
   readonly listGenres = new ListGenresUseCase(this.movieRepo)
-  readonly getMovieDetails = new GetMovieDetailsUseCase(this.movieRepo)
+  readonly getMovieDetails = new GetMovieDetailsUseCase(this.movieRepo, {
+    ensureFreshWindow: (force) => this.ensureShowtimeWindow(force),
+  })
   readonly listRecommendations = new ListRecommendationsUseCase(
     this.movieRepo,
     this.userRepo,
@@ -123,16 +125,21 @@ export class AppContainer {
   readonly getCinema = new GetCinemaUseCase(this.showtimeRepo)
   readonly createCinema = new CreateCinemaUseCase(this.showtimeRepo)
   readonly createRoom = new CreateRoomUseCase(this.showtimeRepo)
-  readonly listShowtimes = new ListShowtimesUseCase(this.showtimeRepo)
+  readonly listShowtimes = new ListShowtimesUseCase(this.showtimeRepo, {
+    ensureFreshWindow: (force) => this.ensureShowtimeWindow(force),
+  })
   readonly getShowtimeSeats = new GetShowtimeSeatsUseCase(this.showtimeRepo)
   readonly createShowtime = new CreateShowtimeUseCase(this.showtimeRepo)
   readonly searchTmdb = new SearchTmdbUseCase(this.catalogAdapter)
   readonly importTmdbMovie = new ImportTmdbMovieUseCase(
     this.movieRepo,
     this.catalogAdapter,
-    this.socialRepo
+    this.socialRepo,
+    { ensureFreshWindow: (force) => this.ensureShowtimeWindow(force) }
   )
-  readonly adminCatalog = new ManageAdminCatalogUseCase(this.movieRepo, this.socialRepo)
+  readonly adminCatalog = new ManageAdminCatalogUseCase(this.movieRepo, this.socialRepo, {
+    ensureFreshWindow: (force) => this.ensureShowtimeWindow(force),
+  })
   readonly validateTicket = new ValidateTicketUseCase(this.reservationRepo)
 
   readonly bootstrapService = new AutoBootstrapService(
@@ -142,6 +149,10 @@ export class AppContainer {
     this.hasher,
     new OperationsSeeder(this.showtimeRepo, this.eventRepo, this.socialRepo)
   )
+
+  private async ensureShowtimeWindow(force = false): Promise<void> {
+    await this.bootstrapService.ensureShowtimeWindow(force)
+  }
 }
 
 export const appContainer = new AppContainer()

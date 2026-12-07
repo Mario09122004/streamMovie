@@ -12,6 +12,7 @@ import type {
   ShowtimeFilterCriteria,
   ShowtimeRepositoryPort,
 } from '#core/application/ports/repositories/showtime_repository_port'
+import type { ShowtimeReplenisherPort } from '#core/application/ports/services/showtime_replenisher_port'
 
 export class ListCinemasUseCase {
   constructor(private readonly showtimes: ShowtimeRepositoryPort) {}
@@ -50,9 +51,13 @@ export class CreateRoomUseCase {
 }
 
 export class ListShowtimesUseCase {
-  constructor(private readonly showtimes: ShowtimeRepositoryPort) {}
+  constructor(
+    private readonly showtimes: ShowtimeRepositoryPort,
+    private readonly replenisher?: ShowtimeReplenisherPort
+  ) {}
 
   async execute(criteria: ShowtimeFilterCriteria): Promise<ShowtimeEntity[]> {
+    await this.replenisher?.ensureFreshWindow()
     return this.showtimes.listShowtimes(criteria)
   }
 }

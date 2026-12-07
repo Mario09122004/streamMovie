@@ -132,7 +132,12 @@ class _HomeViewState extends State<HomeView> {
                       crossAxisAlignment: CrossAxisAlignment.baseline,
                       textBaseline: TextBaseline.alphabetic,
                       children: [
-                        Text('En Cartelera', style: theme.textTheme.titleLarge),
+                        Text(
+                          movies.searchQuery.trim().isNotEmpty
+                              ? 'Resultados de búsqueda'
+                              : 'En Cartelera',
+                          style: theme.textTheme.titleLarge,
+                        ),
                         Text(
                           '${movies.nowPlaying.length} películas disponibles',
                           style: theme.textTheme.bodySmall,
