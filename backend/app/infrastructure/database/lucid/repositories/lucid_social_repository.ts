@@ -1,4 +1,5 @@
 import { DateTime } from 'luxon'
+import db from '@adonisjs/lucid/services/db'
 import Favorite from '#models/favorite'
 import Movie from '#models/movie'
 import Review from '#models/review'
@@ -36,10 +37,10 @@ export class LucidSocialRepository implements SocialRepositoryPort {
     return toFavoriteEntity(favorite)
   }
 
-  async removeFavorite(userId: number, targetId: number): Promise<boolean> {
+  async removeFavorite(userId: number, movieId: number): Promise<boolean> {
     const favorite = await Favorite.query()
       .where('userId', userId)
-      .where((q) => q.where('id', targetId).orWhere('movieId', targetId))
+      .where('movieId', movieId)
       .first()
     if (!favorite) return false
     await favorite.delete()
@@ -116,7 +117,7 @@ export class LucidSocialRepository implements SocialRepositoryPort {
   }
 
   async activateDueNotifications(userId: number): Promise<number> {
-    const nowSql = DateTime.utc().toSQL({ includeOffset: false })!
+    const nowSql = DateTime.now().toSQL({ includeOffset: false })!
     const result = await Notification.query()
       .where('isDelivered', false)
       .whereNotNull('scheduledFor')
@@ -136,16 +137,18 @@ export class LucidSocialRepository implements SocialRepositoryPort {
       .where((q) => q.where('userId', userId).orWhereNull('userId'))
       .orderBy('createdAt', 'desc')
       .limit(30)
-    return rows.map(toNotificationEntity)
+    const read = await this.readGlobalIds(userId)
+    return rows.map((row) => {
+      if (row.userId === null) row.isRead = read.has(row.id)
+      return toNotificationEntity(row)
+    })
   }
 
   async countUnreadNotifications(userId: number): Promise<number> {
-    const rows = await Notification.query()
-      .where('isDelivered', true)
-      .where('isRead', false)
-      .where((q) => q.where('userId', userId).orWhereNull('userId'))
-      .count('* as total')
-    return Number((rows[0] as unknown as { $extras: { total: number | string } })?.$extras?.total ?? 0)
+    const rows = await this.unreadQuery(userId).count('* as total')
+    return Number(
+      (rows[0] as unknown as { $extras: { total: number | string } })?.$extras?.total ?? 0
+    )
   }
 
   async createNotification(input: CreateNotificationInput): Promise<NotificationEntity> {
@@ -155,7 +158,7 @@ export class LucidSocialRepository implements SocialRepositoryPort {
       message: input.message,
       type: input.type,
       relatedMovieId: input.relatedMovieId ?? null,
-      scheduledFor: input.scheduledFor ? DateTime.fromISO(input.scheduledFor).toUTC() : null,
+      scheduledFor: input.scheduledFor ? DateTime.fromISO(input.scheduledFor) : null,
       isDelivered: input.isDelivered ?? true,
       isRead: false,
     })
@@ -187,18 +190,56 @@ export class LucidSocialRepository implements SocialRepositoryPort {
       .first()
     if (!notification) return null
 
-    notification.isRead = true
-    await notification.save()
+    if (notification.userId === null) {
+      await this.markGlobalRead(userId, [notification.id])
+      notification.isRead = true
+    } else {
+      notification.isRead = true
+      await notification.save()
+    }
     return toNotificationEntity(notification)
   }
 
   async markAllNotificationsRead(userId: number): Promise<number> {
-    const result = await Notification.query()
+    const unread = await this.unreadQuery(userId).select('id', 'userId')
+    const globalIds = unread.filter((n) => n.userId === null).map((n) => n.id)
+    const ownIds = unread.filter((n) => n.userId !== null).map((n) => n.id)
+    if (globalIds.length > 0) await this.markGlobalRead(userId, globalIds)
+    if (ownIds.length > 0) {
+      await Notification.query().whereIn('id', ownIds).update({ isRead: true })
+    }
+    return unread.length
+  }
+
+  /** Sin leer: las propias con is_read = 0 y las globales sin fila de lectura de este usuario. */
+  private unreadQuery(userId: number) {
+    return Notification.query()
       .where('isDelivered', true)
-      .where('isRead', false)
-      .where((q) => q.where('userId', userId).orWhereNull('userId'))
-      .update({ isRead: true })
-    return Array.isArray(result) ? Number(result[0] ?? 0) : Number(result ?? 0)
+      .where((q) =>
+        q
+          .where((own) => own.where('userId', userId).where('isRead', false))
+          .orWhere((global) =>
+            global
+              .whereNull('userId')
+              .whereNotIn(
+                'id',
+                db.from('notification_reads').select('notification_id').where('user_id', userId)
+              )
+          )
+      )
+  }
+
+  private async readGlobalIds(userId: number): Promise<Set<number>> {
+    const rows = await db.from('notification_reads').where('user_id', userId)
+    return new Set(rows.map((row) => Number(row.notification_id)))
+  }
+
+  private async markGlobalRead(userId: number, notificationIds: number[]): Promise<void> {
+    await db
+      .knexQuery()
+      .table('notification_reads')
+      .insert(notificationIds.map((id) => ({ notification_id: id, user_id: userId })))
+      .onConflict(['notification_id', 'user_id'])
+      .ignore()
   }
 }
-

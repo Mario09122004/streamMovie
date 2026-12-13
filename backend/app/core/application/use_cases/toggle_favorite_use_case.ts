@@ -25,8 +25,8 @@ export class AddFavoriteUseCase {
 export class RemoveFavoriteUseCase {
   constructor(private readonly social: SocialRepositoryPort) {}
 
-  async execute(userId: number, targetId: number): Promise<void> {
-    const deleted = await this.social.removeFavorite(userId, targetId)
+  async execute(userId: number, movieId: number): Promise<void> {
+    const deleted = await this.social.removeFavorite(userId, movieId)
     if (!deleted) {
       throw new ResourceNotFoundError('Favorito no encontrado.')
     }

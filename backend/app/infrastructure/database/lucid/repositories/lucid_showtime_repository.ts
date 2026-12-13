@@ -1,4 +1,7 @@
 import { DateTime } from 'luxon'
+import db from '@adonisjs/lucid/services/db'
+import { ConflictError } from '#core/domain/errors/conflict_error'
+import { overlaps } from '#core/domain/services/booking_rules'
 import Cinema from '#models/cinema'
 import Room from '#models/room'
 import Seat from '#models/seat'
@@ -57,9 +60,7 @@ export class LucidShowtimeRepository implements ShowtimeRepositoryPort {
     const cinema = await Cinema.find(input.cinemaId)
     if (!cinema) return null
 
-    const room = await Room.create(input)
     const seats: Array<{
-      roomId: number
       rowLabel: string
       seatNumber: number
       seatCode: string
@@ -75,11 +76,19 @@ export class LucidShowtimeRepository implements ShowtimeRepositoryPort {
             : r === 0 && num <= 2
               ? 'accessible'
               : 'standard'
-        seats.push({ roomId: room.id, rowLabel, seatNumber: num, seatCode: `${rowLabel}${num}`, seatType })
+        seats.push({ rowLabel, seatNumber: num, seatCode: `${rowLabel}${num}`, seatType })
       }
     }
 
-    await Seat.createMany(seats)
+    // Sala y butacas juntas: un fallo no deja una sala sin asientos.
+    const room = await db.transaction(async (trx) => {
+      const created = await Room.create(input, { client: trx })
+      await Seat.createMany(
+        seats.map((seat) => ({ ...seat, roomId: created.id })),
+        { client: trx }
+      )
+      return created
+    })
     return toRoomEntity(room)
   }
 
@@ -129,14 +138,44 @@ export class LucidShowtimeRepository implements ShowtimeRepositoryPort {
     const [movie, room] = await Promise.all([Movie.find(input.movieId), Room.find(input.roomId)])
     if (!movie || !room) return null
 
-    const showtime = await Showtime.create({
-      movieId: movie.id,
-      roomId: room.id,
-      startsAt: DateTime.fromISO(input.startsAt),
-      language: input.language,
-      format: input.format,
-      price: input.price,
-      isActive: true,
+    const startsAt = DateTime.fromISO(input.startsAt)
+    const sqlFormat = 'yyyy-MM-dd HH:mm:ss'
+
+    const showtime = await db.transaction(async (trx) => {
+      // El bloqueo de la sala evita que dos altas simultáneas se solapen.
+      await Room.query({ client: trx }).where('id', room.id).forUpdate().firstOrFail()
+
+      // Margen de un día; el solape exacto se decide en `overlaps`.
+      const nearby = await Showtime.query({ client: trx })
+        .where('roomId', room.id)
+        .where('isActive', true)
+        .whereBetween('startsAt', [
+          startsAt.minus({ days: 1 }).toFormat(sqlFormat),
+          startsAt.plus({ days: 1 }).toFormat(sqlFormat),
+        ])
+        .preload('movie')
+      const busy = nearby.some((other) =>
+        overlaps(
+          startsAt.toJSDate(),
+          movie.durationMinutes,
+          other.startsAt.toJSDate(),
+          other.movie.durationMinutes
+        )
+      )
+      if (busy) throw new ConflictError('La sala ya tiene una función en ese horario.')
+
+      return Showtime.create(
+        {
+          movieId: movie.id,
+          roomId: room.id,
+          startsAt,
+          language: input.language,
+          format: input.format,
+          price: input.price,
+          isActive: true,
+        },
+        { client: trx }
+      )
     })
     await showtime.load('movie')
     await showtime.load('room', (q) => q.preload('cinema'))

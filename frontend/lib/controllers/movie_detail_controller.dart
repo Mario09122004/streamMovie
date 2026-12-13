@@ -137,6 +137,29 @@ class MovieDetailController extends ChangeNotifier {
     }
   }
 
+  Future<String?> deleteReview(int reviewId) async {
+    try {
+      await _service.deleteReview(reviewId);
+    } on ApiException catch (e) {
+      return e.message;
+    }
+    final current = _detail;
+    if (current != null) {
+      _setReviews(current, current.reviews.where((r) => r.id != reviewId).toList());
+      notifyListeners();
+    }
+    return null;
+  }
+
+  void _setReviews(MovieDetailModel current, List<ReviewModel> reviews) {
+    final total = reviews.fold<int>(0, (sum, r) => sum + r.rating);
+    final avg = reviews.isEmpty ? 0.0 : double.parse((total / reviews.length).toStringAsFixed(1));
+    _detail = current.copyWith(
+      movie: current.movie.copyWith(avgRating: avg, reviewsCount: reviews.length),
+      reviews: reviews,
+    );
+  }
+
   Future<bool> submitReview(
     int movieId,
     int rating,
@@ -163,12 +186,7 @@ class MovieDetailController extends ChangeNotifier {
         final updatedReviews = editingReviewId != null
             ? current.reviews.map((r) => r.id == saved.id ? saved : r).toList()
             : <ReviewModel>[saved, ...current.reviews];
-        final totalStars = updatedReviews.fold<int>(0, (sum, r) => sum + r.rating);
-        final avg = double.parse((totalStars / updatedReviews.length).toStringAsFixed(1));
-        _detail = current.copyWith(
-          movie: current.movie.copyWith(avgRating: avg, reviewsCount: updatedReviews.length),
-          reviews: updatedReviews,
-        );
+        _setReviews(current, updatedReviews);
       }
       return true;
     } on ApiException catch (e) {

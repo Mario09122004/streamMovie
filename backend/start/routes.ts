@@ -9,6 +9,7 @@
 
 import router from '@adonisjs/core/services/router'
 import { middleware } from '#start/kernel'
+import { authThrottle } from '#start/limiter'
 
 const AuthController = () => import('#controllers/auth_controller')
 const UsersController = () => import('#controllers/users_controller')
@@ -21,6 +22,7 @@ const ReviewsController = () => import('#controllers/reviews_controller')
 const ReservationsController = () => import('#controllers/reservations_controller')
 const NotificationsController = () => import('#controllers/notifications_controller')
 const AdminController = () => import('#controllers/admin_controller')
+const PlansController = () => import('#controllers/plans_controller')
 
 router
   .group(() => {
@@ -39,8 +41,8 @@ router
     */
     router
       .group(() => {
-        router.post('/register', [AuthController, 'register'])
-        router.post('/login', [AuthController, 'login'])
+        router.post('/register', [AuthController, 'register']).use(authThrottle)
+        router.post('/login', [AuthController, 'login']).use(authThrottle)
         router.post('/logout', [AuthController, 'logout']).use(middleware.auth())
       })
       .prefix('/auth')
@@ -164,6 +166,21 @@ router
         router.post('/reminders', [NotificationsController, 'createReminder'])
       })
       .prefix('/notifications')
+      .use(middleware.auth())
+
+    /*
+    |--------------------------------------------------------------------------
+    | Plans (/api/v1/plans): plan con amigos
+    |--------------------------------------------------------------------------
+    */
+    router
+      .group(() => {
+        router.get('/', [PlansController, 'index'])
+        router.post('/', [PlansController, 'store'])
+        router.get('/:code', [PlansController, 'show'])
+        router.put('/:code/vote', [PlansController, 'vote'])
+      })
+      .prefix('/plans')
       .use(middleware.auth())
 
     /*

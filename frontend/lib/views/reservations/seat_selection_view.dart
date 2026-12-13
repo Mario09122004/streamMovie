@@ -2,9 +2,11 @@ import 'dart:ui';
 
 import 'package:flutter/material.dart';
 
+import '../../components/booking/best_seats_bar.dart';
 import '../../components/booking/booking_stepper_header.dart';
 import '../../components/booking/cinema_auditorium_3d.dart';
 import '../../components/booking/cinema_curved_screen.dart';
+import '../../components/booking/payment_dialog.dart';
 import '../../components/booking/reservation_summary_card.dart';
 import '../../components/booking/seat_legend_bar.dart';
 import '../../components/common/authenticated_page_scaffold.dart';
@@ -59,6 +61,12 @@ class _SeatSelectionViewState extends State<SeatSelectionView> {
 
   Future<void> _confirm() async {
     final booking = AppScope.of(context).bookingController;
+    final paid = await PaymentDialog.show(
+      context,
+      seatCodes: booking.selectedSeats.map((s) => s.seatCode).toList(),
+      total: booking.totalAmount,
+    );
+    if (!paid || !mounted) return;
     final created = await booking.confirmBooking(widget.showtimeId);
     if (!mounted) return;
     if (created == null) {
@@ -207,6 +215,16 @@ class _SeatSelectionViewState extends State<SeatSelectionView> {
             onToggleViewMode: booking.toggleViewMode,
           ),
           const SizedBox(height: AppSpacing.md),
+          BestSeatsBar(
+            onPick: (count, accessible) {
+              if (!booking.pickBestSeats(count, accessible: accessible)) {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  const SnackBar(content: Text('No quedan asientos juntos con esas condiciones.')),
+                );
+              }
+            },
+          ),
+          const SizedBox(height: AppSpacing.md),
           LayoutBuilder(
             builder: (_, box) => SingleChildScrollView(
               scrollDirection: Axis.horizontal,
@@ -221,7 +239,15 @@ class _SeatSelectionViewState extends State<SeatSelectionView> {
                     isVipRoom: isVipRoom,
                     selectedSeatIds: booking.selectedSeatIds,
                     hoveredSeatId: booking.hoveredSeat?.id,
-                    onToggleSeat: booking.toggleSeat,
+                    onToggleSeat: (seatId) {
+                      if (!booking.toggleSeat(seatId)) {
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          const SnackBar(
+                            content: Text('Máximo ${BookingController.maxSeats} asientos por reserva.'),
+                          ),
+                        );
+                      }
+                    },
                     onHoverSeat: booking.setHoveredSeat,
                   ),
                 ),

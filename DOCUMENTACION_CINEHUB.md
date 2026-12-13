@@ -1352,7 +1352,7 @@ curl -s http://localhost:3333/api/v1/recommendations \
 | **05** | Cartelera ampliada y búsqueda difusa + filtros | Catálogo de 28 películas (`now_playing` + `upcoming`), carrusel hero, filtros por género/año y búsqueda difusa Levenshtein/acentos | `HomeView`, `HeroBannerCarousel`, `MoviePosterCard`, `GenreFilterBar`, `MoviesController` | `GET /api/v1/movies`, `GET /api/v1/genres`, `ListMoviesUseCase`, `fuzzy_movie_search.ts` |
 | **06** | Próximos estrenos y cuenta regresiva | Grid de estrenos con contador dinámico en días/horas y botón "Recordarme" | `UpcomingView`, `UpcomingCountdownCard` | `GET /api/v1/movies/upcoming`, `ListUpcomingMoviesUseCase` |
 | **07** | Detalle de película y tráiler sin solapamiento de modales | Sinopsis, clasificación, duración, tráiler YouTube integrado y `PointerInterceptor` bloqueando eventos de iframe al abrir modales | `MovieDetailView`, `TrailerSectionCard`, `MovieDetailController` | `GET /api/v1/movies/:id`, `GetMovieDetailsUseCase` |
-| **08** | Eventos especiales y pases de evento | 4 categorías (`festival`, `premiere`, `marathon`, `special`), alta admin con selector de fecha/hora y notificación | `EventsView`, `EventBannerCard`, `CreateEventDialog`, `EventPassDialog` | `GET /api/v1/events`, `POST /api/v1/events`, `POST /api/v1/admin/events` |
+| **08** | Eventos especiales | 4 categorías (`festival`, `premiere`, `marathon`, `special`), alta admin con selector de fecha/hora y notificación | `EventsView`, `EventBannerCard`, `CreateEventDialog` | `GET /api/v1/events`, `POST /api/v1/events`, `POST /api/v1/admin/events` |
 | **09** | Sucursales, salas y horarios por fecha | Complejos `CineHUB Paseo Durango`, `Centro Histórico`, `Galerías Norte` y selector por `Hoy` / `Mañana` | `CinemasView`, `ShowtimesView`, `DateSelectorBar`, `CinemaBranchCard` | `GET /api/v1/cinemas`, `GET /api/v1/showtimes` |
 | **10** | Selección interactiva de asientos 3D y transacción ACID | Alternancia entre auditorio 3D perspectivado y vista 2D, bloqueo por índice único en BD (`409` ante concurrencia) | `SeatSelectionView`, `CinemaAuditorium3D`, `Cinema3dSeatWidget`, `BookingController` | `GET /api/v1/showtimes/:id`, `POST /api/v1/reservations`, `CreateReservationUseCase` |
 | **11** | Pase digital con código QR real y Mis Boletos | Boletos con póster, fecha/hora, sala, QR real (`qr_flutter`), modal ampliado y cancelación de reserva | `MyReservationsView`, `DigitalTicketCard`, `DeterministicQrCode`, `EnlargedPassDialog` | `GET /api/v1/reservations/me`, `PATCH /api/v1/reservations/:id/cancel` |
@@ -1430,7 +1430,7 @@ curl -s http://localhost:3333/api/v1/recommendations \
 #### Paso 3: Próximos Estrenos, Eventos Especiales y Sucursales
 1. En la pestaña **Estrenos**, revisa lanzamientos futuros con su insignia de cuenta regresiva (`Faltan Xd`), botón de **Tráiler** y campana **"Recordarme"**.
 2. En la pestaña **Eventos**, filtra entre `Festival`, `Preestreno`, `Maratón` o `Especial`, o cambia al modo **Nuestras Sucursales** para inspeccionar complejos (`CineHUB Paseo Durango`, `CineHUB Centro Histórico`, `CineHUB Galerías Norte`) y sus salas.
-3. Pulsa **"Recordarme"** en un evento para programar un recordatorio real que avisará cuando llegue la hora programada, o **"Adquirir Pase"** para generar tu código de evento.
+3. Pulsa **"Recordarme"** en un evento para programar un recordatorio real que avisará cuando llegue la hora programada.
 
 **`[PEGAR AQUÍ CAPTURA DE PANTALLA: Sección de Eventos Especiales con tarjetas, botón Recordarme y selector de Sucursales]`**
 
@@ -1443,7 +1443,7 @@ curl -s http://localhost:3333/api/v1/recommendations \
 
 #### Paso 5: Reserva de Asientos 3D, Pase Digital QR y Campana de Notificaciones
 1. Desde el detalle o cartelera, selecciona una función por día (`Hoy`, `Mañana`) y horario.
-2. En **Selección de Asientos**, alterna entre **Vista 3D** y **Vista 2D**, elige tus butacas disponibles (las ocupadas aparecen bloqueadas) y pulsa **"Confirmar Reservación"**.
+2. En **Selección de Asientos**, alterna entre **Vista 3D** y **Vista 2D**, elige tus butacas disponibles (las ocupadas aparecen bloqueadas) y pulsa **"Continuar al pago"**. El pago es **simulado**: se muestra el total con una tarjeta de prueba, no se cobra ni se guarda ningún dato, y al pulsar **"Pagar"** se crea la reservación.
 3. Abre el diálogo de confirmación y dirígete a **Mi Perfil → Mis Boletos** para visualizar tu **Pase Digital** con código único (`MOV-XXXXXX`) y **código QR escaneable** (haz clic sobre el QR para ampliarlo o copiar el código).
 4. Haz clic en la **campana de notificaciones** del encabezado global (con contador rojo en vivo) para abrir el desplegable, marcar alertas individuales con **"Marcar vista"** o usar **"Marcar todas como vistas"**.
 

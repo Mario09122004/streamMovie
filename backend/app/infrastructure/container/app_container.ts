@@ -71,6 +71,13 @@ import {
   SearchTmdbUseCase,
 } from '#core/application/use_cases/manage_admin_catalog_use_case'
 import { ValidateTicketUseCase } from '#core/application/use_cases/validate_ticket_use_case'
+import { LucidPlanRepository } from '#infrastructure/database/lucid/repositories/lucid_plan_repository'
+import {
+  CreatePlanUseCase,
+  GetPlanUseCase,
+  ListMyPlansUseCase,
+  VotePlanUseCase,
+} from '#core/application/use_cases/plans_use_cases'
 
 export class AppContainer {
   private readonly userRepo = new LucidUserRepository()
@@ -79,6 +86,7 @@ export class AppContainer {
   private readonly reservationRepo = new LucidReservationRepository()
   private readonly eventRepo = new LucidEventRepository()
   private readonly socialRepo = new LucidSocialRepository()
+  private readonly planRepo = new LucidPlanRepository()
   private readonly hasher = new AdonisPasswordHasher()
   private readonly tokenIssuer = new AdonisTokenIssuer()
   private readonly catalogAdapter = new ResilientCatalogAdapter(
@@ -141,6 +149,10 @@ export class AppContainer {
     ensureFreshWindow: (force) => this.ensureShowtimeWindow(force),
   })
   readonly validateTicket = new ValidateTicketUseCase(this.reservationRepo)
+  readonly listMyPlans = new ListMyPlansUseCase(this.planRepo)
+  readonly createPlan = new CreatePlanUseCase(this.planRepo)
+  readonly getPlan = new GetPlanUseCase(this.planRepo)
+  readonly votePlan = new VotePlanUseCase(this.planRepo, this.socialRepo)
 
   readonly bootstrapService = new AutoBootstrapService(
     this.userRepo,
@@ -156,4 +168,3 @@ export class AppContainer {
 }
 
 export const appContainer = new AppContainer()
-

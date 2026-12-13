@@ -37,7 +37,7 @@ export class LucidEventRepository implements EventRepositoryPort {
       eventType: input.eventType,
       cinemaId: input.cinemaId ?? null,
       movieId: input.movieId ?? null,
-      eventDate: DateTime.fromISO(input.eventDate).toUTC(),
+      eventDate: DateTime.fromISO(input.eventDate),
       imageUrl: input.imageUrl ?? null,
       price: input.price,
       isActive: input.isActive,
@@ -56,7 +56,7 @@ export class LucidEventRepository implements EventRepositoryPort {
     if (input.eventType !== undefined) event.eventType = input.eventType
     if (input.cinemaId !== undefined) event.cinemaId = input.cinemaId
     if (input.movieId !== undefined) event.movieId = input.movieId
-    if (input.eventDate !== undefined) event.eventDate = DateTime.fromISO(input.eventDate).toUTC()
+    if (input.eventDate !== undefined) event.eventDate = DateTime.fromISO(input.eventDate)
     if (input.imageUrl !== undefined) event.imageUrl = input.imageUrl
     if (input.price !== undefined) event.price = input.price
     if (input.isActive !== undefined) event.isActive = input.isActive

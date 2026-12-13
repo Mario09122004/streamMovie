@@ -6,7 +6,11 @@ class ApiConstants {
   static const String androidEmulatorBaseUrl = 'http://10.0.2.2:3333/api/v1';
   static const String localBaseUrl = 'http://localhost:3333/api/v1';
 
+  // Se fija al compilar: --dart-define=API_URL=https://mi-api.com/api/v1
+  static const String _definedBaseUrl = String.fromEnvironment('API_URL');
+
   static String get baseUrl {
+    if (_definedBaseUrl.isNotEmpty) return _definedBaseUrl;
     if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android) {
       return androidEmulatorBaseUrl;
     }
@@ -30,6 +34,7 @@ class ApiConstants {
   static const String events = '/events';
   static const String cinemas = '/cinemas';
   static const String showtimes = '/showtimes';
+  static const String plans = '/plans';
   static const String favorites = '/favorites';
   static const String reviews = '/reviews';
   static const String reservations = '/reservations';

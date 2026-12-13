@@ -45,8 +45,12 @@ export default class AdminController {
   }
 
   async destroyMovie({ params, response }: HttpContext) {
-    await this.container.adminCatalog.deleteMovie(Number(params.id))
-    return response.ok({ message: 'Película eliminada del catálogo.' })
+    const outcome = await this.container.adminCatalog.deleteMovie(Number(params.id))
+    const message =
+      outcome === 'archived'
+        ? 'La película tiene reservas: se archivó sin borrar los boletos.'
+        : 'Película eliminada del catálogo.'
+    return response.ok({ message })
   }
 
   async stats({ response }: HttpContext) {

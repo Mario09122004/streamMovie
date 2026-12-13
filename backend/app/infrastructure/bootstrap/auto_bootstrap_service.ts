@@ -1,3 +1,4 @@
+import app from '@adonisjs/core/services/app'
 import { DateTime } from 'luxon'
 import logger from '@adonisjs/core/services/logger'
 import type { MovieEntity } from '#core/domain/entities/movie_entity'
@@ -154,7 +155,9 @@ export class AutoBootstrapService {
     return { added, totalMovies, showtimesCreated }
   }
 
-  private async ensureDemoUsers(existingCount: number): Promise<number> {
+  private async ensureDemoUsers(existingCount: number): Promise<number | null> {
+    // Tienen contraseña pública: nunca se crean en producción.
+    if (app.inProduction) return null
     const existingDemo = await this.users.findByEmailWithPassword('usuario@moviesapp.com')
     const existingAdmin = await this.users.findByEmailWithPassword('admin@moviesapp.com')
     if (existingDemo && existingAdmin) return existingDemo.id

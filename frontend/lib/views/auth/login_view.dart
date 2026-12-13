@@ -1,5 +1,6 @@
 import 'dart:ui';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import '../../components/auth/movie_poster_wall_background.dart';
@@ -148,12 +149,15 @@ class _LoginViewState extends State<LoginView> {
                           ),
                         ),
                       ),
-                      const SizedBox(height: AppSpacing.lg),
-                      Text(
-                        '* Cuentas de evaluación en BD: admin@moviesapp.com y usuario@moviesapp.com (Clave: Movies2026!)',
-                        style: theme.textTheme.bodySmall?.copyWith(color: AppColors.textMuted),
-                        textAlign: TextAlign.center,
-                      ),
+                      // Solo en depuración: nunca en un build publicado.
+                      if (kDebugMode) ...[
+                        const SizedBox(height: AppSpacing.lg),
+                        Text(
+                          '* Cuentas de evaluación en BD: admin@moviesapp.com y usuario@moviesapp.com (Clave: Movies2026!)',
+                          style: theme.textTheme.bodySmall?.copyWith(color: AppColors.textMuted),
+                          textAlign: TextAlign.center,
+                        ),
+                      ],
                     ],
                   ),
                 ),

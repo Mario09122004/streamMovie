@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../core/format.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_theme.dart';
 import '../../models/movie_model.dart';
@@ -25,7 +26,8 @@ class UpcomingCountdownCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final dateStr = movie.releaseDate.toIso8601String().split('T').first;
+    // Una fecha ya pasada es la del estreno original (reestreno).
+    final dateLabel = movie.releaseDate.isBefore(DateTime.now()) ? 'Estreno original' : 'Estreno';
 
     return Card(
       clipBehavior: Clip.antiAlias,
@@ -73,7 +75,7 @@ class UpcomingCountdownCard extends StatelessWidget {
                 children: [
                   Text(movie.title, style: theme.textTheme.titleMedium, maxLines: 1, overflow: TextOverflow.ellipsis),
                   const SizedBox(height: 2),
-                  Text('Estreno: $dateStr · ${movie.classification}', style: theme.textTheme.bodySmall),
+                  Text('$dateLabel: ${formatDate(movie.releaseDate)} · ${movie.classification}', style: theme.textTheme.bodySmall),
                   const SizedBox(height: AppSpacing.sm),
                   Row(
                     children: [

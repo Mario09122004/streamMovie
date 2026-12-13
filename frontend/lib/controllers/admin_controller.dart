@@ -3,14 +3,23 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart';
 
 import '../core/network/api_client.dart';
+import '../models/event_model.dart';
 import '../models/movie_model.dart';
 import '../models/ticket_validation_result.dart';
 import '../services/admin_service.dart';
+import '../services/movies_service.dart';
 
 class AdminController extends ChangeNotifier {
-  AdminController(this._service);
+  AdminController(this._service, this._movies);
 
   final AdminService _service;
+  final MoviesService _movies;
+
+  List<MovieModel> _catalog = [];
+  List<MovieModel> get catalog => _catalog;
+
+  List<EventModel> _events = [];
+  List<EventModel> get events => _events;
 
   Map<String, dynamic> _stats = {};
   List<TmdbPreviewModel> _tmdbResults = [];
@@ -37,6 +46,12 @@ class AdminController extends ChangeNotifier {
     notifyListeners();
     try {
       _stats = await _service.getStats();
+      final lists = await Future.wait([
+        _movies.getMovies(status: 'now_playing', limit: 100),
+        _movies.getUpcoming(),
+      ]);
+      _catalog = [...lists[0], ...lists[1]];
+      _events = await _service.getEvents();
     } catch (_) {
       // Handled silently on stats
     } finally {
@@ -82,6 +97,7 @@ class AdminController extends ChangeNotifier {
   Future<String?> toggleFeatured(MovieModel movie) async {
     try {
       await _service.updateMovie(movie.id, {'isFeatured': !movie.isFeatured});
+      await loadStats();
       return null;
     } on ApiException catch (e) {
       return e.message;
@@ -98,7 +114,9 @@ class AdminController extends ChangeNotifier {
     }
   }
 
-  Future<String?> createEvent({
+  /// Sin [id] crea el evento; con [id] lo edita.
+  Future<String?> saveEvent({
+    int? id,
     required String title,
     required String description,
     required String eventType,
@@ -118,7 +136,21 @@ class AdminController extends ChangeNotifier {
         if (imageUrl != null && imageUrl.trim().isNotEmpty)
           'imageUrl': imageUrl.trim(),
       };
-      await _service.createEvent(payload);
+      if (id == null) {
+        await _service.createEvent(payload);
+      } else {
+        await _service.updateEvent(id, payload);
+      }
+      await loadStats();
+      return null;
+    } on ApiException catch (e) {
+      return e.message;
+    }
+  }
+
+  Future<String?> deleteEvent(int id) async {
+    try {
+      await _service.deleteEvent(id);
       await loadStats();
       return null;
     } on ApiException catch (e) {

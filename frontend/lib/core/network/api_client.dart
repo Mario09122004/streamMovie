@@ -23,6 +23,9 @@ class ApiClient {
 
   final http.Client _httpClient;
 
+  /// Se invoca cuando el servidor rechaza un token enviado (vencido o revocado).
+  void Function()? onSessionExpired;
+
   Future<String?> getToken() async {
     final prefs = await SharedPreferences.getInstance();
     return prefs.getString(ApiConstants.tokenStorageKey);
@@ -99,6 +102,11 @@ class ApiClient {
       final res = await fn().timeout(ApiConstants.requestTimeout);
       final body = res.body.isNotEmpty ? jsonDecode(res.body) : null;
       if (res.statusCode >= 200 && res.statusCode < 300) return body;
+      if (res.statusCode == 401 &&
+          (res.request?.headers.containsKey('Authorization') ?? false)) {
+        await clearToken();
+        onSessionExpired?.call();
+      }
       throw ApiException(
         statusCode: res.statusCode,
         message: _extractErrorMessage(body, res.statusCode),

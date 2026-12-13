@@ -6,11 +6,26 @@ import Notification from '#models/notification'
 import Room from '#models/room'
 import Showtime from '#models/showtime'
 import type { MovieEntity } from '#core/domain/entities/movie_entity'
-import type { ShowtimeFormat } from '#core/domain/entities/cinema_entity'
+import type { ShowtimeFormat, ShowtimeLanguage } from '#core/domain/entities/cinema_entity'
+import { ConflictError } from '#core/domain/errors/conflict_error'
+import { overlaps } from '#core/domain/services/booking_rules'
 import type { ShowtimeRepositoryPort } from '#core/application/ports/repositories/showtime_repository_port'
 import type { EventRepositoryPort } from '#core/application/ports/repositories/event_repository_port'
 import type { SocialRepositoryPort } from '#core/application/ports/repositories/social_repository_port'
 import { CINEMA_SEED_CONFIGS } from '#infrastructure/bootstrap/fallback_seed_data'
+
+const FORMAT_BY_ROOM: Record<string, ShowtimeFormat> = {
+  'standard': '2D',
+  'vip': 'VIP',
+  'imax': 'IMAX',
+  '3d': '3D',
+}
+const PRICE_BY_FORMAT: Record<ShowtimeFormat, number> = {
+  '2D': 85,
+  '3D': 115,
+  'IMAX': 155,
+  'VIP': 185,
+}
 
 export class OperationsSeeder {
   constructor(
@@ -19,7 +34,7 @@ export class OperationsSeeder {
     private readonly social: SocialRepositoryPort
   ) {}
 
-  async seedIfEmpty(movies: MovieEntity[], demoUserId: number): Promise<void> {
+  async seedIfEmpty(movies: MovieEntity[], demoUserId: number | null): Promise<void> {
     const cinemaRow = await Cinema.query().count('* as total').first()
     if (Number(cinemaRow?.$extras.total ?? 0) > 0) return
 
@@ -42,16 +57,17 @@ export class OperationsSeeder {
   async ensureShowtimesForActiveMovies(windowDays = 5): Promise<number> {
     const cinemas = await Cinema.query().orderBy('id', 'asc')
     const preferredCinemaIds = cinemas
-      .filter(
-        (c) =>
-          c.name.includes('Paseo Durango') || c.name.includes('Centro Histórico')
-      )
+      .filter((c) => c.name.includes('Paseo Durango') || c.name.includes('Centro Histórico'))
       .map((c) => c.id)
 
     const roomQuery = Room.query().orderBy('id', 'asc')
-    if (preferredCinemaIds.length > 0) roomQuery.whereIn('cinemaId', preferredCinemaIds)
-    const rooms = await roomQuery
-    if (rooms.length === 0) return 0
+    const allRooms = await roomQuery
+    if (allRooms.length === 0) return 0
+    // Las demás sucursales solo reciben lo que ya no cabe en las preferidas.
+    const isPreferred = (room: Room) => preferredCinemaIds.includes(room.cinemaId)
+    const preferred = allRooms.filter(isPreferred)
+    const rooms = preferred.length > 0 ? preferred : allRooms
+    const spare = preferred.length > 0 ? allRooms.filter((room) => !isPreferred(room)) : []
 
     const activeMovies = await Movie.query().where('status', 'now_playing').orderBy('id', 'asc')
     if (activeMovies.length === 0) return 0
@@ -65,7 +81,14 @@ export class OperationsSeeder {
       .where('isActive', true)
       .where('startsAt', '>=', todayStart.toSQL()!)
       .where('startsAt', '<', windowEnd.toSQL()!)
-      .select('movieId', 'startsAt')
+      .preload('movie')
+
+    // Ocupación en memoria: sin ella, con las salas llenas se intentaría cada hueco en la BD.
+    const busy = existingRows.map((row) => ({
+      roomId: row.roomId,
+      start: row.startsAt.toJSDate(),
+      minutes: row.movie.durationMinutes,
+    }))
 
     const slotsByMovieDay = new Map<string, Set<string>>()
     for (const row of existingRows) {
@@ -85,50 +108,46 @@ export class OperationsSeeder {
       { hour: 20, minute: 0 },
       { hour: 22, minute: 15 },
     ]
-    const formatMap: Record<string, ShowtimeFormat> = {
-      standard: '2D',
-      vip: 'VIP',
-      imax: 'IMAX',
-      '3d': '3D',
-    }
-    const priceMap: Record<ShowtimeFormat, number> = {
-      '2D': 85,
-      '3D': 115,
-      IMAX: 155,
-      VIP: 185,
-    }
-
     let created = 0
     const targetPerDay = 2
     for (let dayOffset = 0; dayOffset < windowDays; dayOffset++) {
       const dayDate = todayStart.plus({ days: dayOffset })
       const dateKey = dayDate.toISODate()!
-      for (const [idx, movie] of activeMovies.entries()) {
-        const mapKey = `${movie.id}_${dateKey}`
-        const daySet = slotsByMovieDay.get(mapKey) ?? new Set<string>()
-        if (daySet.size >= targetPerDay) continue
+      // Primero una función por película y luego la segunda: las salas no alcanzan para todo.
+      for (let target = 1; target <= targetPerDay; target++) {
+        for (const [idx, movie] of activeMovies.entries()) {
+          const mapKey = `${movie.id}_${dateKey}`
+          const daySet = slotsByMovieDay.get(mapKey) ?? new Set<string>()
+          if (daySet.size >= target) continue
 
-        for (let s = 0; s < slots.length && daySet.size < targetPerDay; s++) {
-          const slot = slots[(idx + dayOffset + s) % slots.length]
-          const startsAtDt = dayDate.set(slot)
-          if (dayOffset === 0 && startsAtDt < nowCutoff) continue
+          for (let s = 0; s < slots.length && daySet.size < target; s++) {
+            const slot = slots[(idx + dayOffset + s) % slots.length]
+            const startsAtDt = dayDate.set(slot)
+            if (dayOffset === 0 && startsAtDt < nowCutoff) continue
 
-          const slotKey = startsAtDt.toFormat('HH:mm')
-          if (daySet.has(slotKey)) continue
+            const slotKey = startsAtDt.toFormat('HH:mm')
+            if (daySet.has(slotKey)) continue
 
-          const room = rooms[(idx + dayOffset + s) % rooms.length]
-          const format = formatMap[room.roomType] ?? '2D'
-          await this.showtimes.createShowtime({
-            movieId: movie.id,
-            roomId: room.id,
-            startsAt: startsAtDt.toISO()!,
-            language: (idx + dayOffset + s) % 2 === 0 ? 'SUB' : 'DOB',
-            format,
-            price: priceMap[format],
-          })
-          daySet.add(slotKey)
-          slotsByMovieDay.set(mapKey, daySet)
-          created++
+            const showtime = {
+              movieId: movie.id,
+              startsAt: startsAtDt.toISO()!,
+              language: (idx + dayOffset + s) % 2 === 0 ? ('SUB' as const) : ('DOB' as const),
+            }
+            const start = startsAtDt.toJSDate()
+            const free = (room: Room) =>
+              !busy.some(
+                (b) =>
+                  b.roomId === room.id && overlaps(start, movie.durationMinutes, b.start, b.minutes)
+              )
+            const roomId =
+              (await this.scheduleInFreeRoom(rooms.filter(free), idx + dayOffset + s, showtime)) ??
+              (await this.scheduleInFreeRoom(spare.filter(free), idx + dayOffset + s, showtime))
+            if (roomId === null) continue
+            busy.push({ roomId, start, minutes: movie.durationMinutes })
+            daySet.add(slotKey)
+            slotsByMovieDay.set(mapKey, daySet)
+            created++
+          }
         }
       }
     }
@@ -164,30 +183,46 @@ export class OperationsSeeder {
       { hour: 20, minute: 0 },
       { hour: 22, minute: 15 },
     ]
-    const formatMap: Record<string, ShowtimeFormat> = { standard: '2D', vip: 'VIP', imax: 'IMAX', '3d': '3D' }
-    const priceMap: Record<ShowtimeFormat, number> = { '2D': 85, '3D': 115, IMAX: 155, VIP: 185 }
-
     for (let day = 0; day <= 3; day++) {
       const baseDay = DateTime.now().startOf('day').plus({ days: day })
       for (let i = 0; i < Math.min(nowPlaying.length, 6); i++) {
-        const room = rooms[(i + day) % rooms.length]
-        const format = formatMap[room.roomType] ?? '2D'
         const slot = slots[(i + day) % slots.length]
-        await this.showtimes.createShowtime({
+        await this.scheduleInFreeRoom(rooms, i + day, {
           movieId: nowPlaying[i].id,
-          roomId: room.id,
           startsAt: baseDay.set(slot).toISO()!,
           language: i % 2 === 0 ? 'SUB' : 'DOB',
-          format,
-          price: priceMap[format],
         })
       }
     }
   }
 
+  /** Empieza por la sala sugerida y prueba las demás si está ocupada. */
+  private async scheduleInFreeRoom(
+    rooms: Array<{ id: number; roomType: string }>,
+    preferred: number,
+    showtime: { movieId: number; startsAt: string; language: ShowtimeLanguage }
+  ): Promise<number | null> {
+    for (let r = 0; r < rooms.length; r++) {
+      const room = rooms[(preferred + r) % rooms.length]
+      const format = FORMAT_BY_ROOM[room.roomType] ?? '2D'
+      try {
+        await this.showtimes.createShowtime({
+          ...showtime,
+          roomId: room.id,
+          format,
+          price: PRICE_BY_FORMAT[format],
+        })
+        return room.id
+      } catch (error) {
+        if (!(error instanceof ConflictError)) throw error
+      }
+    }
+    return null
+  }
+
   private async seedEventsAndNotifications(
     movies: MovieEntity[],
-    demoUserId: number
+    demoUserId: number | null
   ): Promise<void> {
     const cinemas = await Cinema.query().orderBy('id', 'asc')
     const movieRows = await Movie.query().orderBy('id', 'asc').limit(6)
@@ -204,15 +239,18 @@ export class OperationsSeeder {
         relatedMovieId: firstMovie?.id ?? null,
         isRead: false,
       },
-      {
-        userId: demoUserId,
-        title: 'Bienvenido a CineHUB',
-        message: 'Explora la cartelera, guarda favoritos y reserva tus boletos.',
-        type: 'promo',
-        relatedMovieId: null,
-        isRead: false,
-      },
     ])
+
+    if (demoUserId === null) return
+
+    await Notification.create({
+      userId: demoUserId,
+      title: 'Bienvenido a CineHUB',
+      message: 'Explora la cartelera, guarda favoritos y reserva tus boletos.',
+      type: 'promo',
+      relatedMovieId: null,
+      isRead: false,
+    })
 
     if (firstMovie) {
       await this.social.createReview(
@@ -240,7 +278,8 @@ export class OperationsSeeder {
     const presets = [
       {
         title: 'Festival Internacional de Cine Fantástico y Sci-Fi',
-        description: 'Tres días de proyecciones IMAX, Q&A con invitados y cortometrajes premiados en Durango.',
+        description:
+          'Tres días de proyecciones IMAX, Q&A con invitados y cortometrajes premiados en Durango.',
         eventType: 'festival' as const,
         cinemaId: paseoId,
         movieId: movies[0]?.id ?? null,
@@ -250,7 +289,8 @@ export class OperationsSeeder {
       },
       {
         title: 'Preestreno VIP de Medianoche',
-        description: 'Acceso anticipado 48 horas antes del estreno comercial con combo conmemorativo incluido.',
+        description:
+          'Acceso anticipado 48 horas antes del estreno comercial con combo conmemorativo incluido.',
         eventType: 'premiere' as const,
         cinemaId: paseoId,
         movieId: movies[1]?.id ?? movies[0]?.id ?? null,
@@ -260,7 +300,8 @@ export class OperationsSeeder {
       },
       {
         title: 'Maratón Nocturno de Trilogía Épica',
-        description: 'Más de 7 horas continuas de cine en pantalla gigante con barra libre de café y palomitas.',
+        description:
+          'Más de 7 horas continuas de cine en pantalla gigante con barra libre de café y palomitas.',
         eventType: 'marathon' as const,
         cinemaId: centroId,
         movieId: movies[2]?.id ?? movies[0]?.id ?? null,
@@ -270,7 +311,8 @@ export class OperationsSeeder {
       },
       {
         title: 'Noche de Cine Clásico en 35mm',
-        description: 'Proyección restaurada en sala histórica con charla introductoria de críticos locales.',
+        description:
+          'Proyección restaurada en sala histórica con charla introductoria de críticos locales.',
         eventType: 'special' as const,
         cinemaId: centroId,
         movieId: movies[3]?.id ?? movies[0]?.id ?? null,
@@ -286,4 +328,3 @@ export class OperationsSeeder {
     }
   }
 }
-

@@ -1,4 +1,7 @@
 import { DateTime } from 'luxon'
+import db from '@adonisjs/lucid/services/db'
+import Reservation from '#models/reservation'
+import Showtime from '#models/showtime'
 import Movie from '#models/movie'
 import Genre from '#models/genre'
 import type {
@@ -86,7 +89,9 @@ export class LucidMovieRepository implements MovieRepositoryPort {
 
   async create(input: SaveMovieInput): Promise<MovieEntity> {
     const parsedDate = DateTime.fromISO(input.releaseDate)
-    const movie = await Movie.create({
+    return db.transaction(async (trx) => {
+      const movie = await Movie.create(
+        {
       tmdbId: input.tmdbId ?? null,
       title: input.title,
       synopsis: input.synopsis,
@@ -100,10 +105,13 @@ export class LucidMovieRepository implements MovieRepositoryPort {
       tmdbRating: input.tmdbRating,
       status: input.status,
       isFeatured: input.isFeatured,
+        },
+        { client: trx }
+      )
+      await resolveAndSyncGenres(movie, input.genres, input.genreIds)
+      await movie.load('genres')
+      return toMovieEntity(movie)
     })
-    await resolveAndSyncGenres(movie, input.genres, input.genreIds)
-    await movie.load('genres')
-    return toMovieEntity(movie)
   }
 
   async update(movieId: number, input: UpdateMovieInput): Promise<MovieEntity | null> {
@@ -118,17 +126,39 @@ export class LucidMovieRepository implements MovieRepositoryPort {
         movie.releaseYear = input.releaseYear ?? parsed.year
       }
     }
-    await movie.save()
-    if (genreIds !== undefined) await movie.related('genres').sync(genreIds)
+    await db.transaction(async (trx) => {
+      await movie.useTransaction(trx).save()
+      if (genreIds !== undefined) await movie.related('genres').sync(genreIds)
+    })
     await movie.load('genres')
     return toMovieEntity(movie)
   }
 
-  async delete(movieId: number): Promise<boolean> {
-    const movie = await Movie.find(movieId)
-    if (!movie) return false
-    await movie.delete()
-    return true
+  async delete(movieId: number): Promise<'deleted' | 'archived' | null> {
+    return db.transaction(async (trx) => {
+      const movie = await Movie.query({ client: trx }).where('id', movieId).first()
+      if (!movie) return null
+
+      // Mismo bloqueo que al reservar: nadie compra mientras decidimos.
+      const showtimes = await Showtime.query({ client: trx })
+        .where('movieId', movie.id)
+        .forUpdate()
+      const reserved = await Reservation.query({ client: trx })
+        .whereIn(
+          'showtimeId',
+          showtimes.map((s) => s.id)
+        )
+        .first()
+
+      movie.useTransaction(trx)
+      if (!reserved) {
+        await movie.delete()
+        return 'deleted'
+      }
+      await movie.merge({ status: 'archived', isFeatured: false }).save()
+      await Showtime.query({ client: trx }).where('movieId', movie.id).update({ isActive: false })
+      return 'archived'
+    })
   }
 
   async countAll(): Promise<number> {

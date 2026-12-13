@@ -4,6 +4,7 @@ import app from '@adonisjs/core/services/app'
 import type { Config } from '@japa/runner/types'
 import { pluginAdonisJS } from '@japa/plugin-adonisjs'
 import testUtils from '@adonisjs/core/services/test_utils'
+import env from '#start/env'
 
 /**
  * This file is imported by the "bin/test.ts" entrypoint file
@@ -23,7 +24,15 @@ export const plugins: Config['plugins'] = [assert(), apiClient(), pluginAdonisJS
  * The teardown functions are executed after all the tests
  */
 export const runnerHooks: Required<Pick<Config, 'setup' | 'teardown'>> = {
-  setup: [],
+  setup: [
+    async () => {
+      // Sin esta guarda, un .env.test ausente haría escribir las pruebas en la base de desarrollo.
+      if (!env.get('DB_DATABASE').endsWith('_test')) {
+        throw new Error('Las pruebas solo corren contra una base terminada en "_test".')
+      }
+      await testUtils.db().migrate()
+    },
+  ],
   teardown: [],
 }
 

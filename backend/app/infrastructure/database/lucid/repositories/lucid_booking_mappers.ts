@@ -65,6 +65,7 @@ export const toShowtimeEntity = (s: Showtime): ShowtimeEntity => {
     moviePosterUrl: s.movie?.posterUrl,
     movieClassification: s.movie?.classification,
     movieDuration: formattedDuration,
+    durationMinutes: durationMins,
     cinemaName: s.room?.cinema?.name,
     roomName: s.room?.name,
     room: s.room ? toRoomEntity(s.room) : undefined,

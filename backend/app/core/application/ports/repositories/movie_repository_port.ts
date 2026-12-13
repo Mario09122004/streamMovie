@@ -60,7 +60,8 @@ export interface MovieRepositoryPort {
   findExistingKeys(): Promise<{ tmdbIds: Set<number>; titles: Set<string> }>
   create(input: SaveMovieInput): Promise<MovieEntity>
   update(movieId: number, input: UpdateMovieInput): Promise<MovieEntity | null>
-  delete(movieId: number): Promise<boolean>
+  /** Archiva en lugar de borrar si hay reservas, para no perder boletos. */
+  delete(movieId: number): Promise<'deleted' | 'archived' | null>
   countAll(): Promise<number>
   getAdminStats(): Promise<AdminStatsEntity>
 }

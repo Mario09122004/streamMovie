@@ -1,5 +1,6 @@
 import '../core/constants/api_constants.dart';
 import '../core/network/api_client.dart';
+import '../models/event_model.dart';
 import '../models/movie_model.dart';
 import '../models/ticket_validation_result.dart';
 
@@ -40,6 +41,17 @@ class AdminService {
 
   Future<void> createEvent(Map<String, dynamic> payload) =>
       _client.post(ApiConstants.events, body: payload);
+
+  Future<List<EventModel>> getEvents() async {
+    final res = await _client.get(ApiConstants.events) as Map<String, dynamic>;
+    final list = res['data'] as List<dynamic>? ?? [];
+    return list.whereType<Map<String, dynamic>>().map(EventModel.fromJson).toList();
+  }
+
+  Future<void> updateEvent(int id, Map<String, dynamic> payload) =>
+      _client.put('${ApiConstants.adminEvents}/$id', body: payload);
+
+  Future<void> deleteEvent(int id) => _client.delete('${ApiConstants.adminEvents}/$id');
 
   Future<void> createRoom(Map<String, dynamic> payload) =>
       _client.post(ApiConstants.adminRooms, body: payload);

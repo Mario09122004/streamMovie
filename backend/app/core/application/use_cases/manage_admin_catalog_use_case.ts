@@ -43,6 +43,14 @@ export class ImportTmdbMovieUseCase {
     classification?: string
   }): Promise<MovieEntity> {
     const existing = await this.movies.findByTmdbId(input.tmdbId)
+    if (existing?.status === 'archived') {
+      // Volver a importarla es la forma de recuperar una película archivada.
+      const restored = await this.movies.update(existing.id, {
+        status: input.status ?? 'now_playing',
+      })
+      await this.replenisher?.ensureFreshWindow(true)
+      return restored!
+    }
     if (existing) {
       throw new ConflictError('Esta película de TMDB ya existe en el catálogo local.')
     }
@@ -129,9 +137,10 @@ export class ManageAdminCatalogUseCase {
     return updated
   }
 
-  async deleteMovie(movieId: number): Promise<void> {
-    const deleted = await this.movies.delete(movieId)
-    if (!deleted) throw new ResourceNotFoundError('Película no encontrada.')
+  async deleteMovie(movieId: number): Promise<'deleted' | 'archived'> {
+    const outcome = await this.movies.delete(movieId)
+    if (!outcome) throw new ResourceNotFoundError('Película no encontrada.')
+    return outcome
   }
 
   async getStats(): Promise<AdminStatsEntity> {

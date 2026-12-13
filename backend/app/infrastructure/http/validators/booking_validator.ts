@@ -1,4 +1,5 @@
 import vine from '@vinejs/vine'
+import { isoDateTime } from '#validators/iso_date_time'
 
 export const createFavoriteValidator = vine.compile(
   vine.object({
@@ -51,7 +52,7 @@ export const createShowtimeValidator = vine.compile(
   vine.object({
     movieId: vine.number().positive(),
     roomId: vine.number().positive(),
-    startsAt: vine.string().trim().minLength(10),
+    startsAt: isoDateTime(),
     language: vine.enum(['SUB', 'DOB'] as const),
     format: vine.enum(['2D', '3D', 'IMAX', 'VIP'] as const),
     price: vine.number().positive(),

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:pointer_interceptor/pointer_interceptor.dart';
 
 import '../../components/booking/date_selector_bar.dart';
 import '../../components/common/authenticated_page_scaffold.dart';
@@ -7,15 +8,18 @@ import '../../components/common/loading_indicator.dart';
 import '../../components/common/max_width_container.dart';
 import '../../components/movies/cinematic_detail_header.dart';
 import '../../components/movies/compact_showtime_chips.dart';
+import '../../components/movies/create_plan_dialog.dart';
 import '../../components/movies/review_card.dart';
 import '../../components/movies/trailer_section_card.dart';
 import '../../components/movies/write_review_dialog.dart';
 import '../../controllers/movie_detail_controller.dart';
 import '../../core/app_scope.dart';
+import '../../core/network/api_client.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_theme.dart';
 import '../../models/review_model.dart';
 import '../../models/showtime_model.dart';
+import '../plans/plan_view.dart';
 import '../reservations/seat_selection_view.dart';
 
 class MovieDetailView extends StatefulWidget {
@@ -73,6 +77,52 @@ class _MovieDetailViewState extends State<MovieDetailView> {
     }
   }
 
+  List<ShowtimeModel> _upcomingShowtimes(MovieDetailModel detail) =>
+      detail.showtimes.where((st) => st.startsAt.isAfter(DateTime.now())).toList();
+
+  Future<void> _createPlan(MovieDetailModel detail) async {
+    final plans = AppScope.of(context).plansService;
+    _ctrl.setModalOpen(true);
+    final ids = await CreatePlanDialog.show(context, _upcomingShowtimes(detail));
+    _ctrl.setModalOpen(false);
+    if (ids == null || !mounted) return;
+    try {
+      final plan = await plans.create(ids);
+      if (!mounted) return;
+      await Navigator.of(context).push(
+        MaterialPageRoute<void>(builder: (_) => PlanView(code: plan.code)),
+      );
+    } on ApiException catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.message)));
+      }
+    }
+  }
+
+  Future<void> _deleteReview(int reviewId) async {
+    // Sin esto, el iframe del tráiler se queda con los clics del diálogo en web.
+    _ctrl.setModalOpen(true);
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => PointerInterceptor(
+        child: AlertDialog(
+          title: const Text('¿Borrar tu reseña?'),
+          content: const Text('No se puede deshacer.'),
+          actions: [
+            TextButton(onPressed: () => Navigator.of(context).pop(false), child: const Text('Cancelar')),
+            TextButton(onPressed: () => Navigator.of(context).pop(true), child: const Text('Borrar')),
+          ],
+        ),
+      ),
+    );
+    _ctrl.setModalOpen(false);
+    if (confirmed != true || !mounted) return;
+    final error = await _ctrl.deleteReview(reviewId);
+    if (error != null && mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(error)));
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final favorites = AppScope.of(context).favoritesController;
@@ -105,12 +155,7 @@ class _MovieDetailViewState extends State<MovieDetailView> {
             children: [
               CinematicDetailHeader(
                 movie: detail.movie.copyWith(isFavorite: isFav),
-                onToggleFavorite: () async {
-                  final err = await favorites.toggleFavorite(detail.movie);
-                  if (err != null && context.mounted) {
-                    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(err)));
-                  }
-                },
+                onToggleFavorite: () => favorites.toggleFavorite(detail.movie),
                 isBusy: favorites.isPending(detail.movie.id),
               ),
               const SizedBox(height: AppSpacing.lg),
@@ -164,6 +209,14 @@ class _MovieDetailViewState extends State<MovieDetailView> {
               MaterialPageRoute<void>(builder: (_) => SeatSelectionView(showtimeId: st.id)),
             ),
           ),
+          if (_upcomingShowtimes(detail).length >= 2) ...[
+            const SizedBox(height: AppSpacing.md),
+            OutlinedButton.icon(
+              onPressed: () => _createPlan(detail),
+              icon: const Icon(Icons.group_add_outlined, size: 17),
+              label: const Text('Armar plan con amigos'),
+            ),
+          ],
         ],
         const SizedBox(height: AppSpacing.lg),
         Text('Sinopsis', style: theme.textTheme.titleLarge),
@@ -229,6 +282,11 @@ class _MovieDetailViewState extends State<MovieDetailView> {
                     ),
                     icon: const Icon(Icons.edit_outlined, size: 15),
                     label: const Text('Editar mi reseña'),
+                  ),
+                  TextButton.icon(
+                    onPressed: () => _deleteReview(_ctrl.currentUserReview!.id),
+                    icon: const Icon(Icons.delete_outline, size: 15),
+                    label: const Text('Borrar'),
                   ),
                 ],
               ),

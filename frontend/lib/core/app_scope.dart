@@ -15,6 +15,7 @@ import '../services/auth_service.dart';
 import '../services/bookings_service.dart';
 import '../services/events_service.dart';
 import '../services/movies_service.dart';
+import '../services/plans_service.dart';
 import 'network/api_client.dart';
 
 class AppDependencies {
@@ -25,6 +26,7 @@ class AppDependencies {
     eventsService = EventsService(apiClient);
     bookingsService = BookingsService(apiClient);
     adminService = AdminService(apiClient);
+    plansService = PlansService(apiClient);
 
     authController = AuthController(authService, moviesService);
     moviesController = MoviesController(moviesService);
@@ -37,8 +39,9 @@ class AppDependencies {
     eventsController = EventsController(eventsService);
     profileController = ProfileController(bookingsService);
     notificationsController = NotificationsController(bookingsService);
-    adminController = AdminController(adminService);
+    adminController = AdminController(adminService, moviesService);
     navigationController = NavigationController();
+    apiClient.onSessionExpired = authController.expireSession;
   }
 
   late final ApiClient apiClient;
@@ -47,16 +50,26 @@ class AppDependencies {
   late final EventsService eventsService;
   late final BookingsService bookingsService;
   late final AdminService adminService;
+  late final PlansService plansService;
 
   late final AuthController authController;
-  late final MoviesController moviesController;
+  late MoviesController moviesController;
   late final FavoritesController favoritesController;
-  late final BookingController bookingController;
-  late final EventsController eventsController;
-  late final ProfileController profileController;
+  late BookingController bookingController;
+  late EventsController eventsController;
+  late ProfileController profileController;
   late final NotificationsController notificationsController;
-  late final AdminController adminController;
+  late AdminController adminController;
   late final NavigationController navigationController;
+
+  /// Controladores con datos del usuario: se recrean al cerrar sesión.
+  void resetSession() {
+    moviesController = MoviesController(moviesService);
+    bookingController = BookingController(bookingsService);
+    eventsController = EventsController(eventsService);
+    profileController = ProfileController(bookingsService);
+    adminController = AdminController(adminService, moviesService);
+  }
 
   MovieDetailController createMovieDetailController() =>
       MovieDetailController(moviesService, authController.user?.id);

@@ -1,3 +1,4 @@
+import 'package:flutter/material.dart' show TimeOfDay;
 import 'package:flutter/foundation.dart';
 
 import '../core/network/api_client.dart';
@@ -141,13 +142,96 @@ class BookingController extends ChangeNotifier {
     }
   }
 
-  void toggleSeat(int seatId) {
-    if (_selectedSeatIds.contains(seatId)) {
-      _selectedSeatIds.remove(seatId);
-    } else {
+  static const int maxSeats = 10;
+
+  /// "¿Me da tiempo?": funciones que empiezan desde [from], terminan antes de
+  /// [until] y no pasan de [maxPrice]. Las horas se miden sobre el día de cada función.
+  static List<ShowtimeModel> fitting(
+    List<ShowtimeModel> showtimes, {
+    TimeOfDay? from,
+    TimeOfDay? until,
+    double? maxPrice,
+  }) {
+    return showtimes.where((st) {
+      final start = st.startsAt.toLocal();
+      DateTime at(TimeOfDay time, [int extraDays = 0]) =>
+          DateTime(start.year, start.month, start.day + extraDays, time.hour, time.minute);
+      if (maxPrice != null && st.price > maxPrice) return false;
+      if (from != null && start.isBefore(at(from))) return false;
+      if (until != null) {
+        // Una hora de madrugada se entiende como la del día siguiente.
+        final limit = at(until, until.hour < 6 ? 1 : 0);
+        if (start.add(Duration(minutes: st.durationMinutes)).isAfter(limit)) return false;
+      }
+      return true;
+    }).toList();
+  }
+
+  /// [count] butacas libres, juntas en una fila y lo más centradas posible.
+  /// Con [accessible] el grupo incluye una accesible; sin él se dejan libres
+  /// las accesibles mientras haya otra opción. Vacío si no hay hueco.
+  static List<SeatModel> bestSeats(List<SeatModel> seats, int count, {bool accessible = false}) {
+    if (count < 1 || seats.isEmpty) return const [];
+    final rows = <String, List<SeatModel>>{};
+    var lastColumn = 0;
+    for (final seat in seats) {
+      rows.putIfAbsent(seatRowLabel(seat.seatCode), () => []).add(seat);
+      final column = seatColumnNumber(seat.seatCode);
+      if (column > lastColumn) lastColumn = column;
+    }
+    final labels = rows.keys.toList()..sort();
+    final idealRow = (labels.length * 0.6).floor().clamp(0, labels.length - 1);
+    final center = (lastColumn + 1) / 2;
+    // El auditorio dibuja el pasillo después de esta columna.
+    final aisle = (lastColumn + 1) ~/ 2;
+
+    List<SeatModel> best = const [];
+    var bestScore = double.infinity;
+    for (var r = 0; r < labels.length; r++) {
+      final row = rows[labels[r]]!
+        ..sort((a, b) => seatColumnNumber(a.seatCode).compareTo(seatColumnNumber(b.seatCode)));
+      for (var i = 0; i + count <= row.length; i++) {
+        final block = row.sublist(i, i + count);
+        final first = seatColumnNumber(block.first.seatCode);
+        final last = seatColumnNumber(block.last.seatCode);
+        if (last - first != count - 1 || block.any((s) => s.isOccupied)) continue;
+        final usesAccessible = block.any((s) => s.seatType == 'accessible');
+        if (accessible && !usesAccessible) continue;
+        final crossesAisle = first <= aisle && last > aisle;
+        // Las penalizaciones pesan más que cualquier distancia: solo se usan si no
+        // queda otra, y ocupar una accesible pesa más que separarse por el pasillo.
+        final score = (r - idealRow).abs() * 2 +
+            ((first + last) / 2 - center).abs() +
+            (crossesAisle ? 100 : 0) +
+            (!accessible && usesAccessible ? 1000 : 0);
+        if (score < bestScore) {
+          bestScore = score;
+          best = block;
+        }
+      }
+    }
+    return best;
+  }
+
+  /// Sustituye la selección por las mejores butacas. false si no hay hueco.
+  bool pickBestSeats(int count, {bool accessible = false}) {
+    final block = bestSeats(_activeShowtime?.seats ?? const [], count, accessible: accessible);
+    if (block.isEmpty) return false;
+    _selectedSeatIds
+      ..clear()
+      ..addAll(block.map((s) => s.id));
+    notifyListeners();
+    return true;
+  }
+
+  /// Devuelve false si no se añadió por superar el máximo por reserva.
+  bool toggleSeat(int seatId) {
+    if (!_selectedSeatIds.remove(seatId)) {
+      if (_selectedSeatIds.length >= maxSeats) return false;
       _selectedSeatIds.add(seatId);
     }
     notifyListeners();
+    return true;
   }
 
   void clearSelection() {

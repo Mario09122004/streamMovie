@@ -6,6 +6,7 @@ import '../../components/common/empty_state_box.dart';
 import '../../components/common/error_state_box.dart';
 import '../../components/common/loading_indicator.dart';
 import '../../components/common/max_width_container.dart';
+import '../../controllers/booking_controller.dart';
 import '../../core/app_scope.dart';
 import '../../core/theme/app_theme.dart';
 import '../reservations/seat_selection_view.dart';
@@ -24,6 +25,9 @@ class ShowtimesView extends StatefulWidget {
 class _ShowtimesViewState extends State<ShowtimesView> {
   bool _loaded = false;
   late final List<DateTime> _dates;
+  TimeOfDay? _from;
+  TimeOfDay? _until;
+  double? _maxPrice;
 
   @override
   void initState() {
@@ -48,6 +52,18 @@ class _ShowtimesViewState extends State<ShowtimesView> {
 
   String _dateParam(DateTime d) =>
       '${d.year}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
+
+  Widget _timeChip(String label, TimeOfDay? value, ValueChanged<TimeOfDay?> onChanged) {
+    return InputChip(
+      avatar: const Icon(Icons.schedule, size: 16),
+      label: Text(value == null ? label : '$label ${value.format(context)}'),
+      onPressed: () async {
+        final picked = await showTimePicker(context: context, initialTime: value ?? TimeOfDay.now());
+        if (picked != null && mounted) onChanged(picked);
+      },
+      onDeleted: value == null ? null : () => onChanged(null),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -108,6 +124,27 @@ class _ShowtimesViewState extends State<ShowtimesView> {
                   ],
                 ),
               ),
+              const SizedBox(height: AppSpacing.sm),
+              Wrap(
+                spacing: AppSpacing.sm,
+                runSpacing: AppSpacing.xs,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: [
+                  Text('¿Me da tiempo?', style: Theme.of(context).textTheme.titleMedium),
+                  _timeChip('Llego a las', _from, (v) => setState(() => _from = v)),
+                  _timeChip('Salgo antes de', _until, (v) => setState(() => _until = v)),
+                  DropdownButton<double?>(
+                    value: _maxPrice,
+                    onChanged: (v) => setState(() => _maxPrice = v),
+                    items: const [
+                      DropdownMenuItem(value: null, child: Text('Cualquier precio')),
+                      DropdownMenuItem(value: 90, child: Text('Hasta \$90')),
+                      DropdownMenuItem(value: 120, child: Text('Hasta \$120')),
+                      DropdownMenuItem(value: 160, child: Text('Hasta \$160')),
+                    ],
+                  ),
+                ],
+              ),
               const SizedBox(height: AppSpacing.md),
               Expanded(
                 child: Builder(
@@ -119,14 +156,20 @@ class _ShowtimesViewState extends State<ShowtimesView> {
                         onRetry: () => booking.loadShowtimes(movieId: widget.movieId, cinemaId: widget.cinemaId),
                       );
                     }
-                    if (booking.showtimes.isEmpty) {
-                      return const EmptyStateBox(title: 'Sin funciones', message: 'Prueba con otra fecha.');
+                    final showtimes = BookingController.fitting(
+                      booking.showtimes,
+                      from: _from,
+                      until: _until,
+                      maxPrice: _maxPrice,
+                    );
+                    if (showtimes.isEmpty) {
+                      return const EmptyStateBox(title: 'Sin funciones', message: 'Prueba con otra fecha u otro filtro.');
                     }
                     return ListView.separated(
-                      itemCount: booking.showtimes.length,
+                      itemCount: showtimes.length,
                       separatorBuilder: (_, _) => const SizedBox(height: AppSpacing.sm),
                       itemBuilder: (_, idx) {
-                        final st = booking.showtimes[idx];
+                        final st = showtimes[idx];
                         return ShowtimeChipList(
                           showtime: st,
                           onTap: () => Navigator.of(context).push(

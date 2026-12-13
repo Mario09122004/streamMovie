@@ -4,6 +4,7 @@ import 'package:pointer_interceptor/pointer_interceptor.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_theme.dart';
 import '../../models/cinema_model.dart';
+import '../../models/event_model.dart';
 
 class CreateEventResult {
   const CreateEventResult({required this.title, required this.description, required this.eventType, required this.eventDate, required this.price, this.cinemaId, this.imageUrl});
@@ -17,11 +18,12 @@ class CreateEventResult {
 }
 
 class CreateEventDialog extends StatefulWidget {
-  const CreateEventDialog({super.key, required this.cinemas});
+  const CreateEventDialog({super.key, required this.cinemas, this.existing});
   final List<CinemaModel> cinemas;
+  final EventModel? existing;
 
-  static Future<CreateEventResult?> show(BuildContext context, List<CinemaModel> cinemas) =>
-      showDialog<CreateEventResult>(context: context, builder: (_) => CreateEventDialog(cinemas: cinemas));
+  static Future<CreateEventResult?> show(BuildContext context, List<CinemaModel> cinemas, {EventModel? existing}) =>
+      showDialog<CreateEventResult>(context: context, builder: (_) => CreateEventDialog(cinemas: cinemas, existing: existing));
 
   @override
   State<CreateEventDialog> createState() => _CreateEventDialogState();
@@ -41,7 +43,18 @@ class _CreateEventDialogState extends State<CreateEventDialog> {
   @override
   void initState() {
     super.initState();
-    if (widget.cinemas.isNotEmpty) _cinemaId = widget.cinemas.first.id;
+    final event = widget.existing;
+    if (event == null) {
+      if (widget.cinemas.isNotEmpty) _cinemaId = widget.cinemas.first.id;
+      return;
+    }
+    _titleCtrl.text = event.title;
+    _descCtrl.text = event.description;
+    _priceCtrl.text = event.price.toStringAsFixed(0);
+    _type = event.eventType;
+    _cinemaId = event.cinemaId;
+    _selectedDate = event.eventDate;
+    _selectedTime = TimeOfDay.fromDateTime(event.eventDate);
   }
 
   @override
@@ -57,7 +70,8 @@ class _CreateEventDialogState extends State<CreateEventDialog> {
     final picked = await showDatePicker(
       context: context,
       initialDate: _selectedDate,
-      firstDate: DateTime.now(),
+      // Un evento ya pasado se puede seguir editando.
+      firstDate: _selectedDate.isBefore(DateTime.now()) ? _selectedDate : DateTime.now(),
       lastDate: DateTime.now().add(const Duration(days: 365)),
     );
     if (picked != null && mounted) setState(() => _selectedDate = picked);
@@ -88,7 +102,7 @@ class _CreateEventDialogState extends State<CreateEventDialog> {
     return PointerInterceptor(
       child: AlertDialog(
         backgroundColor: AppColors.darkSurface,
-        title: const Text('Nuevo Evento Especial'),
+        title: Text(widget.existing == null ? 'Nuevo Evento Especial' : 'Editar evento'),
         content: SizedBox(
           width: 440,
           child: SingleChildScrollView(
@@ -123,7 +137,7 @@ class _CreateEventDialogState extends State<CreateEventDialog> {
                   Row(children: [
                     Expanded(child: TextFormField(controller: _priceCtrl, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Precio (MXN)'))),
                     const SizedBox(width: AppSpacing.sm),
-                    Expanded(flex: 2, child: TextFormField(controller: _bannerCtrl, decoration: const InputDecoration(labelText: 'URL de banner (opcional)'))),
+                    Expanded(flex: 2, child: TextFormField(controller: _bannerCtrl, decoration: InputDecoration(labelText: widget.existing == null ? 'URL de banner (opcional)' : 'Nueva URL de banner (vacío = igual)'))),
                   ]),
                   const SizedBox(height: AppSpacing.sm),
                   TextFormField(controller: _descCtrl, maxLines: 3, decoration: const InputDecoration(labelText: 'Descripción'), validator: (v) => (v == null || v.trim().length < 5) ? 'Mínimo 5 caracteres' : null),
@@ -134,7 +148,7 @@ class _CreateEventDialogState extends State<CreateEventDialog> {
         ),
         actions: [
           TextButton(onPressed: () => Navigator.of(context).pop(), child: const Text('Cancelar')),
-          ElevatedButton(onPressed: _submit, child: const Text('Publicar Evento')),
+          ElevatedButton(onPressed: _submit, child: Text(widget.existing == null ? 'Publicar Evento' : 'Guardar cambios')),
         ],
       ),
     );

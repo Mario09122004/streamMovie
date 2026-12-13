@@ -17,6 +17,7 @@ class AuthController extends ChangeNotifier {
   bool _postersRequested = false;
   bool _isLoading = false;
   bool _isInitializing = true;
+  bool _restoreFailed = false;
   bool _isUpdatingPreferences = false;
   String? _errorMessage;
 
@@ -26,6 +27,9 @@ class AuthController extends ChangeNotifier {
   bool get isAdmin => _user?.isAdmin ?? false;
   bool get isLoading => _isLoading;
   bool get isInitializing => _isInitializing;
+
+  /// Hay token pero no se pudo comprobar (sin red o servidor caído).
+  bool get restoreFailed => _restoreFailed;
   bool get isUpdatingPreferences => _isUpdatingPreferences;
   String? get errorMessage => _errorMessage;
 
@@ -119,13 +123,16 @@ class AuthController extends ChangeNotifier {
 
   Future<void> restoreSession() async {
     _isInitializing = true;
+    _restoreFailed = false;
     notifyListeners();
     try {
       if (await _service.hasToken()) {
         _user = await _service.getMe();
       }
-    } catch (_) {
+    } catch (e) {
       _user = null;
+      // Con 401 el token ya se borró y toca iniciar sesión.
+      _restoreFailed = e is! ApiException || e.statusCode != 401;
     } finally {
       _isInitializing = false;
       notifyListeners();
@@ -184,6 +191,12 @@ class AuthController extends ChangeNotifier {
       _isUpdatingPreferences = false;
       notifyListeners();
     }
+  }
+
+  void expireSession() {
+    if (_user == null) return;
+    _user = null;
+    notifyListeners();
   }
 
   Future<void> logout() async {
