@@ -16,7 +16,7 @@ class AppSpacing {
   static const double radiusLg = 12;
   static const double desktopBreakpoint = 600;
   // La barra superior completa (con Admin) no cabe por debajo de este ancho.
-  static const double topBarBreakpoint = 1050;
+  static const double topBarBreakpoint = 1150;
   static const double maxContentWidth = 1200;
   static const double maxNarrowWidth = 1000;
   static const double maxTicketsWidth = 1050;

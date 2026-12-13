@@ -7,10 +7,7 @@ import type { ReservationRepositoryPort } from '#core/application/ports/reposito
 export class ValidateTicketUseCase {
   constructor(private readonly reservations: ReservationRepositoryPort) {}
 
-  async execute(
-    rawCode: string,
-    adminUserId: number
-  ): Promise<TicketValidationResultEntity> {
+  async execute(rawCode: string, adminUserId: number): Promise<TicketValidationResultEntity> {
     const normalizedCode = rawCode.trim().replace(/\s+/g, '').toUpperCase()
     if (!normalizedCode) {
       throw new ResourceNotFoundError('Boleto no encontrado o código inválido')
@@ -37,15 +34,17 @@ export class ValidateTicketUseCase {
       validatedAt: res.validatedAt ?? new Date().toISOString(),
       totalAmount: res.totalAmount,
       holderName: res.holderName ?? 'Cliente CineHUB',
-      movieTitle: showtime?.movieTitle ?? 'Función de Cine',
+      movieTitle:
+        showtime?.movieTitle ?? (res.showtimeId ? 'Función de Cine' : 'Pedido de dulcería'),
       posterUrl: showtime?.moviePosterUrl ?? null,
       classification: showtime?.movieClassification ?? 'B',
-      cinemaName: showtime?.cinemaName ?? showtime?.room?.cinema?.name ?? 'CineHUB',
-      roomName: showtime?.roomName ?? showtime?.room?.name ?? 'Sala',
-      format: showtime?.format ?? '2D',
+      cinemaName: showtime?.cinemaName ?? res.pickupCinemaName ?? 'CineHUB',
+      roomName: showtime?.roomName ?? showtime?.room?.name ?? (res.showtimeId ? 'Sala' : ''),
+      format: showtime?.format ?? '',
       date: showtime?.date ?? '',
       time: showtime?.time ?? '',
       seats: res.seats.map((s) => s.seatCode).filter((c) => c.length > 0),
+      snacks: res.snacks.map((s) => `${s.quantity} × ${s.name}`),
     }
   }
 
@@ -55,4 +54,3 @@ export class ValidateTicketUseCase {
     return dt.isValid ? dt.toFormat('dd/MM/yyyy HH:mm') : iso
   }
 }
-

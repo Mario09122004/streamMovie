@@ -9,6 +9,7 @@ import '../../components/booking/cinema_curved_screen.dart';
 import '../../components/booking/payment_dialog.dart';
 import '../../components/booking/reservation_summary_card.dart';
 import '../../components/booking/seat_legend_bar.dart';
+import '../../components/booking/snack_menu.dart';
 import '../../components/common/authenticated_page_scaffold.dart';
 import '../../components/common/error_state_box.dart';
 import '../../components/common/loading_indicator.dart';
@@ -19,6 +20,7 @@ import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_theme.dart';
 import '../../models/movie_model.dart';
 import '../../models/showtime_model.dart';
+import '../snacks/snack_step_view.dart';
 import 'my_reservations_view.dart';
 
 class SeatSelectionView extends StatefulWidget {
@@ -33,6 +35,7 @@ class SeatSelectionView extends StatefulWidget {
 class _SeatSelectionViewState extends State<SeatSelectionView> {
   bool _loaded = false;
   bool _isConfirmed = false;
+  bool _isBuying = false;
 
   @override
   void didChangeDependencies() {
@@ -60,14 +63,36 @@ class _SeatSelectionViewState extends State<SeatSelectionView> {
   }
 
   Future<void> _confirm() async {
+    if (_isBuying) return; // Un doble toque no debe abrir dos compras.
+    _isBuying = true;
+    try {
+      await _buy();
+    } finally {
+      _isBuying = false;
+    }
+  }
+
+  Future<void> _buy() async {
     final booking = AppScope.of(context).bookingController;
+    final snacks = await booking.loadSnacks();
+    if (!mounted) return;
+    // Si el catálogo no cargó, se salta el paso.
+    final order = snacks.isEmpty
+        ? <int, int>{}
+        : await Navigator.of(context).push<Map<int, int>>(
+            MaterialPageRoute(
+              builder: (_) => SnackStepView(snacks: snacks, seatsTotal: booking.totalAmount),
+            ),
+          );
+    if (order == null || !mounted) return;
     final paid = await PaymentDialog.show(
       context,
       seatCodes: booking.selectedSeats.map((s) => s.seatCode).toList(),
-      total: booking.totalAmount,
+      snackLines: snackLines(snacks, order),
+      total: booking.totalAmount + snackTotal(snacks, order),
     );
     if (!paid || !mounted) return;
-    final created = await booking.confirmBooking(widget.showtimeId);
+    final created = await booking.confirmBooking(widget.showtimeId, snacks: order);
     if (!mounted) return;
     if (created == null) {
       ScaffoldMessenger.of(context).showSnackBar(
@@ -163,8 +188,8 @@ class _SeatSelectionViewState extends State<SeatSelectionView> {
                             crossAxisAlignment: CrossAxisAlignment.stretch,
                             children: [
                               BookingStepperHeader(
-                                currentStep: _isConfirmed ? 2 : 1,
-                                onBackToShowtimes: () => Navigator.of(context).maybePop(),
+                                currentStep: _isConfirmed ? 3 : 1,
+                                onBack: () => Navigator.of(context).maybePop(),
                               ),
                               const SizedBox(height: AppSpacing.lg),
                               if (isDesktop)

@@ -1,7 +1,10 @@
 import { inject } from '@adonisjs/core'
 import type { HttpContext } from '@adonisjs/core/http'
 import { AppContainer } from '#infrastructure/container/app_container'
-import { createReservationValidator } from '#validators/booking_validator'
+import {
+  createReservationValidator,
+  createSnackOrderValidator,
+} from '#validators/booking_validator'
 
 @inject()
 export default class ReservationsController {
@@ -12,12 +15,27 @@ export default class ReservationsController {
     return response.ok({ data })
   }
 
+  async snacks({ response }: HttpContext) {
+    return response.ok({ data: await this.container.listSnacks.execute() })
+  }
+
+  async storeSnackOrder({ auth, request, response }: HttpContext) {
+    const { cinemaId, snacks } = await request.validateUsing(createSnackOrderValidator)
+    const data = await this.container.createSnackOrder.execute(
+      auth.getUserOrFail().id,
+      cinemaId,
+      snacks
+    )
+    return response.created({ message: 'Pedido confirmado.', data })
+  }
+
   async store({ auth, request, response }: HttpContext) {
-    const { showtimeId, seatIds } = await request.validateUsing(createReservationValidator)
+    const { showtimeId, seatIds, snacks } = await request.validateUsing(createReservationValidator)
     const data = await this.container.createReservation.execute(
       auth.getUserOrFail().id,
       showtimeId,
-      seatIds
+      seatIds,
+      snacks
     )
     return response.created({ message: 'Reservación confirmada exitosamente.', data })
   }
@@ -30,4 +48,3 @@ export default class ReservationsController {
     return response.ok({ message: 'Reservación cancelada y asientos liberados.', data })
   }
 }
-

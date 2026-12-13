@@ -79,7 +79,7 @@ class AppDependencies {
     int index, {
     bool focusSearch = false,
   }) {
-    final safeIndex = (!authController.isAdmin && index == 5) ? 0 : index;
+    final safeIndex = (!authController.isAdmin && index == 6) ? 0 : index;
     navigationController.selectTab(safeIndex, focusSearch: focusSearch);
     Navigator.of(context).popUntil((route) => route.isFirst);
     if (safeIndex == 4) {

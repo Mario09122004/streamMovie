@@ -18,6 +18,8 @@ class ReservationModel {
     this.posterUrl,
     this.showtime,
     this.seatCodes = const [],
+    this.snackLines = const [],
+    this.isSnackOnly = false,
   });
 
   final int id;
@@ -35,6 +37,12 @@ class ReservationModel {
   final String? posterUrl;
   final ShowtimeModel? showtime;
   final List<String> seatCodes;
+
+  /// Dulcería a entregar, p. ej. "2 × Refresco grande".
+  final List<String> snackLines;
+
+  /// Pedido de dulcería sin función.
+  final bool isSnackOnly;
 
   bool get isConfirmed => status == 'confirmed';
   bool get isValidated => status == 'validated';
@@ -94,23 +102,32 @@ class ReservationModel {
 
     final rawPoster = (json['posterUrl'] ?? showtimeMap?['moviePosterUrl'] ?? movieMap?['posterUrl'])?.toString();
     final startsAt = parsedShowtime?.startsAt;
+    final snackOnly = json.containsKey('showtimeId') && json['showtimeId'] == null;
+    final orderedAt = DateTime.tryParse((json['createdAt'] ?? '').toString());
 
     return ReservationModel(
       id: parseInt(json['id']),
       reservationCode: (json['reservationCode'] ?? '').toString(),
       totalAmount: parseDouble(json['totalAmount']),
       status: (json['status'] ?? 'confirmed').toString(),
-      movieTitle: (json['movieTitle'] ?? showtimeMap?['movieTitle'] ?? movieMap?['title'] ?? 'Función de Cine').toString(),
-      cinemaName: (json['cinemaName'] ?? showtimeMap?['cinemaName'] ?? cinemaMap?['name'] ?? 'CineHUB').toString(),
+      isSnackOnly: snackOnly,
+      movieTitle: (snackOnly ? 'Pedido de dulcería' : json['movieTitle'] ?? showtimeMap?['movieTitle'] ?? movieMap?['title'] ?? 'Función de Cine').toString(),
+      cinemaName: (json['pickupCinemaName'] ?? json['cinemaName'] ?? showtimeMap?['cinemaName'] ?? cinemaMap?['name'] ?? 'CineHUB').toString(),
       roomName: (json['roomName'] ?? showtimeMap?['roomName'] ?? roomMap?['name'] ?? 'Sala').toString(),
       format: (json['format'] ?? showtimeMap?['format'] ?? '2D').toString(),
       classification: (json['classification'] ?? showtimeMap?['movieClassification'] ?? movieMap?['classification'] ?? 'B').toString(),
       duration: (json['duration'] ?? showtimeMap?['movieDuration'] ?? '').toString(),
-      showtimeDate: _formatDateLabel(startsAt, showtimeMap?['date']?.toString()),
+      showtimeDate: snackOnly
+          ? 'Pedido el ${_formatDateLabel(orderedAt, null)}'
+          : _formatDateLabel(startsAt, showtimeMap?['date']?.toString()),
       showtimeTime: _formatTimeLabel(startsAt, showtimeMap?['time']?.toString()),
       posterUrl: rawPoster != null && rawPoster.isNotEmpty ? rawPoster : null,
       showtime: parsedShowtime,
       seatCodes: codes,
+      snackLines: (json['snacks'] as List<dynamic>? ?? [])
+          .whereType<Map<String, dynamic>>()
+          .map((s) => '${s['quantity']} × ${s['name']}')
+          .toList(),
     );
   }
 }

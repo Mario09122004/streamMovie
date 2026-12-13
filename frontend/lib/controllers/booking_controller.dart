@@ -5,6 +5,7 @@ import '../core/network/api_client.dart';
 import '../models/reservation_model.dart';
 import '../models/seat_model.dart';
 import '../models/showtime_model.dart';
+import '../models/snack_model.dart';
 import '../services/bookings_service.dart';
 
 enum ReservationFilter { all, confirmed, cancelled }
@@ -240,7 +241,16 @@ class BookingController extends ChangeNotifier {
     notifyListeners();
   }
 
-  Future<ReservationModel?> confirmBooking(int showtimeId) async {
+  /// La dulcería es opcional: si no carga, se puede comprar sin ella.
+  Future<List<SnackModel>> loadSnacks() async {
+    try {
+      return await _service.getSnacks();
+    } on ApiException {
+      return const [];
+    }
+  }
+
+  Future<ReservationModel?> confirmBooking(int showtimeId, {Map<int, int> snacks = const {}}) async {
     if (_selectedSeatIds.isEmpty || _isSubmitting) return null;
     _isSubmitting = true;
     _errorMessage = null;
@@ -249,6 +259,7 @@ class BookingController extends ChangeNotifier {
       final created = await _service.createReservation(
         showtimeId,
         _selectedSeatIds.toList(),
+        snacks,
       );
       _selectedSeatIds.clear();
       await _refreshSeatMapSilently(showtimeId);

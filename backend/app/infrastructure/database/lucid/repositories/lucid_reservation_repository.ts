@@ -5,11 +5,19 @@ import Showtime from '#models/showtime'
 import Seat from '#models/seat'
 import Reservation from '#models/reservation'
 import ReservationSeat from '#models/reservation_seat'
+import ReservationSnack from '#models/reservation_snack'
+import Snack from '#models/snack'
+import Cinema from '#models/cinema'
+import type { TransactionClientContract } from '@adonisjs/lucid/types/database'
 import Notification from '#models/notification'
 import { DomainError } from '#core/domain/errors/domain_error'
 import { ResourceNotFoundError } from '#core/domain/errors/resource_not_found_error'
 import { SeatAlreadyReservedError } from '#core/domain/errors/seat_already_reserved_error'
-import type { ReservationEntity } from '#core/domain/entities/booking_entity'
+import type {
+  ReservationEntity,
+  SnackEntity,
+  SnackOrder,
+} from '#core/domain/entities/booking_entity'
 import type {
   ReservationRepositoryPort,
   TicketValidationAttempt,
@@ -22,12 +30,43 @@ import {
 } from '#core/domain/services/booking_rules'
 import { toReservationEntity } from '#infrastructure/database/lucid/repositories/lucid_booking_mappers'
 
+/** El precio sale del catálogo, nunca del cliente. */
+async function priceSnacks(snacks: SnackOrder[], trx: TransactionClientContract) {
+  const catalog = await Snack.query({ client: trx })
+    .whereIn(
+      'id',
+      snacks.map((s) => s.snackId)
+    )
+    .where('isActive', true)
+  return snacks.map(({ snackId, quantity }) => {
+    const snack = catalog.find((s) => s.id === snackId)
+    if (!snack) {
+      throw new DomainError('Un producto de dulcería ya no está disponible.', 'INVALID_SNACKS', 400)
+    }
+    return { snackId, quantity, unitPrice: snack.price }
+  })
+}
+
+const totalOf = (lines: { quantity: number; unitPrice: number }[]) =>
+  lines.reduce((sum, l) => sum + l.unitPrice * l.quantity, 0)
+
+const newCode = () => `MOV-${randomBytes(3).toString('hex').toUpperCase()}`
+
 export class LucidReservationRepository implements ReservationRepositoryPort {
+  async findActiveSnacks(): Promise<SnackEntity[]> {
+    const rows = await Snack.query().where('isActive', true).orderBy('id', 'asc')
+    return rows.map(({ id, name, description, price }) => ({ id, name, description, price }))
+  }
+
   async findByUserId(userId: number): Promise<ReservationEntity[]> {
     const rows = await Reservation.query()
       .where('userId', userId)
-      .preload('showtime', (sq) => sq.preload('movie').preload('room', (rq) => rq.preload('cinema')))
+      .preload('showtime', (sq) =>
+        sq.preload('movie').preload('room', (rq) => rq.preload('cinema'))
+      )
       .preload('reservationSeats', (rsq) => rsq.preload('seat'))
+      .preload('reservationSnacks', (q) => q.preload('snack'))
+      .preload('cinema')
       .orderBy('createdAt', 'desc')
 
     return rows.map(toReservationEntity)
@@ -36,7 +75,8 @@ export class LucidReservationRepository implements ReservationRepositoryPort {
   async createBooking(
     userId: number,
     showtimeId: number,
-    seatIds: number[]
+    seatIds: number[],
+    snacks: SnackOrder[] = []
   ): Promise<ReservationEntity> {
     try {
       const created = await db.transaction(async (trx) => {
@@ -72,13 +112,16 @@ export class LucidReservationRepository implements ReservationRepositoryPort {
           .forUpdate()
         if (occupied.length > 0) throw new SeatAlreadyReservedError()
 
-        const code = `MOV-${randomBytes(3).toString('hex').toUpperCase()}`
+        const lines = await priceSnacks(snacks, trx)
+        const snacksTotal = totalOf(lines)
+
+        const code = newCode()
         const reservation = await Reservation.create(
           {
             userId,
             showtimeId: showtime.id,
             reservationCode: code,
-            totalAmount: Number((showtime.price * seats.length).toFixed(2)),
+            totalAmount: Number((showtime.price * seats.length + snacksTotal).toFixed(2)),
             status: 'confirmed',
           },
           { client: trx }
@@ -91,6 +134,11 @@ export class LucidReservationRepository implements ReservationRepositoryPort {
             seatId: seat.id,
             price: showtime.price,
           })),
+          { client: trx }
+        )
+
+        await ReservationSnack.createMany(
+          lines.map((line) => ({ ...line, reservationId: reservation.id })),
           { client: trx }
         )
 
@@ -108,8 +156,11 @@ export class LucidReservationRepository implements ReservationRepositoryPort {
         return reservation
       })
 
-      await created.load('showtime', (sq) => sq.preload('movie').preload('room', (rq) => rq.preload('cinema')))
+      await created.load('showtime', (sq) =>
+        sq.preload('movie').preload('room', (rq) => rq.preload('cinema'))
+      )
       await created.load('reservationSeats', (rsq) => rsq.preload('seat'))
+      await created.load('reservationSnacks', (q) => q.preload('snack'))
       return toReservationEntity(created)
     } catch (error: unknown) {
       const err = error as { code?: string; errno?: number }
@@ -118,6 +169,50 @@ export class LucidReservationRepository implements ReservationRepositoryPort {
       }
       throw error
     }
+  }
+
+  async createSnackOrder(
+    userId: number,
+    cinemaId: number,
+    snacks: SnackOrder[]
+  ): Promise<ReservationEntity> {
+    const created = await db.transaction(async (trx) => {
+      const cinema = await Cinema.query({ client: trx }).where('id', cinemaId).first()
+      if (!cinema) throw new ResourceNotFoundError('Sucursal no encontrada.')
+
+      const lines = await priceSnacks(snacks, trx)
+      const code = newCode()
+      const reservation = await Reservation.create(
+        {
+          userId,
+          cinemaId,
+          showtimeId: null,
+          reservationCode: code,
+          totalAmount: Number(totalOf(lines).toFixed(2)),
+          status: 'confirmed',
+        },
+        { client: trx }
+      )
+      await ReservationSnack.createMany(
+        lines.map((line) => ({ ...line, reservationId: reservation.id })),
+        { client: trx }
+      )
+      await Notification.create(
+        {
+          userId,
+          title: 'Pedido de dulcería confirmado',
+          message: `Código ${code} para recoger en ${cinema.name}.`,
+          type: 'reservation',
+          isRead: false,
+        },
+        { client: trx }
+      )
+      return reservation
+    })
+
+    await created.load('cinema')
+    await created.load('reservationSnacks', (q) => q.preload('snack'))
+    return toReservationEntity(created)
   }
 
   async cancelBooking(userId: number, reservationId: number): Promise<ReservationEntity | null> {
@@ -130,8 +225,8 @@ export class LucidReservationRepository implements ReservationRepositoryPort {
       if (!reservation) return null
 
       if (reservation.status !== 'cancelled') {
-        await reservation.load('showtime')
-        assertCancellable(reservation.status, reservation.showtime.startsAt.toJSDate())
+        if (reservation.showtimeId) await reservation.load('showtime')
+        assertCancellable(reservation.status, reservation.showtime?.startsAt.toJSDate() ?? null)
         reservation.status = 'cancelled'
         await reservation.useTransaction(trx).save()
         await ReservationSeat.query({ client: trx }).where('reservationId', reservation.id).delete()
@@ -140,8 +235,12 @@ export class LucidReservationRepository implements ReservationRepositoryPort {
     })
 
     if (!cancelled) return null
-    await cancelled.load('showtime', (sq) => sq.preload('movie').preload('room', (rq) => rq.preload('cinema')))
+    await cancelled.load('showtime', (sq) =>
+      sq.preload('movie').preload('room', (rq) => rq.preload('cinema'))
+    )
     await cancelled.load('reservationSeats', (q) => q.preload('seat'))
+    await cancelled.load('reservationSnacks', (q) => q.preload('snack'))
+    await cancelled.load('cinema')
     return toReservationEntity(cancelled)
   }
 
@@ -164,9 +263,12 @@ export class LucidReservationRepository implements ReservationRepositoryPort {
         }
       }
 
-      await reservation.load('showtime', (sq) => sq.preload('movie'))
-      const { startsAt, movie } = reservation.showtime
-      assertEntryWindow(startsAt.toJSDate(), movie.durationMinutes)
+      // Un pedido solo de dulcería no tiene función ni horario de entrada.
+      if (reservation.showtimeId) {
+        await reservation.load('showtime', (sq) => sq.preload('movie'))
+        const { startsAt, movie } = reservation.showtime
+        assertEntryWindow(startsAt.toJSDate(), movie.durationMinutes)
+      }
 
       reservation.status = 'validated'
       reservation.validatedAt = DateTime.now()
@@ -178,6 +280,8 @@ export class LucidReservationRepository implements ReservationRepositoryPort {
         sq.preload('movie').preload('room', (rq) => rq.preload('cinema'))
       )
       await reservation.load('reservationSeats', (q) => q.preload('seat'))
+      await reservation.load('reservationSnacks', (q) => q.preload('snack'))
+      await reservation.load('cinema')
 
       return { outcome: 'validated', reservation: toReservationEntity(reservation) }
     })

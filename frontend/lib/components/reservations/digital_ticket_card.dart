@@ -69,7 +69,7 @@ class DigitalTicketCard extends StatelessWidget {
                   runSpacing: AppSpacing.xs,
                   children: [
                     TicketBadgePill(text: reservation.statusLabel, accent: statusColor, tinted: true),
-                    TicketBadgePill(text: reservation.format, accent: AppColors.accentWarm, tinted: false),
+                    TicketBadgePill(text: reservation.isSnackOnly ? 'PARA LLEVAR' : reservation.format, accent: AppColors.accentWarm, tinted: false),
                   ],
                 ),
                 const SizedBox(height: AppSpacing.sm),
@@ -79,11 +79,11 @@ class DigitalTicketCard extends StatelessWidget {
                   Text('${reservation.classification} · ${reservation.duration}', style: theme.textTheme.bodySmall),
                 ],
                 const SizedBox(height: AppSpacing.sm),
-                _metaRow(context, Icons.location_on_outlined, '${reservation.cinemaName} · ${reservation.roomName}'),
+                _metaRow(context, Icons.location_on_outlined, reservation.isSnackOnly ? 'Recoge en ${reservation.cinemaName}' : '${reservation.cinemaName} · ${reservation.roomName}'),
                 const SizedBox(height: 4),
-                _metaRow(context, Icons.calendar_today_outlined, '${reservation.showtimeDate} · ${reservation.showtimeTime}'),
+                _metaRow(context, Icons.calendar_today_outlined, reservation.isSnackOnly ? reservation.showtimeDate : '${reservation.showtimeDate} · ${reservation.showtimeTime}'),
                 const SizedBox(height: AppSpacing.sm),
-                Wrap(
+                if (!reservation.isSnackOnly) Wrap(
                   spacing: AppSpacing.xs,
                   runSpacing: AppSpacing.xs,
                   children: reservation.seatCodes.isEmpty
@@ -109,6 +109,8 @@ class DigitalTicketCard extends StatelessWidget {
           const SizedBox(height: AppSpacing.sm),
           DeterministicQrCode(code: reservation.reservationCode, size: 96),
           const SizedBox(height: AppSpacing.sm),
+          if (reservation.snackLines.isNotEmpty)
+            Text('Dulcería: ${reservation.snackLines.join(', ')}', style: theme.textTheme.bodySmall),
           Text('\$${reservation.totalAmount.toStringAsFixed(2)} MXN', style: theme.textTheme.titleMedium),
           const SizedBox(height: AppSpacing.sm),
           OutlinedButton.icon(

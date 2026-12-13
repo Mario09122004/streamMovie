@@ -4,15 +4,21 @@ import 'package:pointer_interceptor/pointer_interceptor.dart';
 /// Pago simulado: no pide, envía ni guarda datos de tarjeta.
 // shortcut: el servidor no verifica ningún pago; integrar una pasarela antes de cobrar de verdad.
 class PaymentDialog extends StatelessWidget {
-  const PaymentDialog({super.key, required this.seatCodes, required this.total});
+  const PaymentDialog({super.key, required this.seatCodes, required this.total, this.snackLines = const []});
 
   final List<String> seatCodes;
   final double total;
+  final List<String> snackLines;
 
-  static Future<bool> show(BuildContext context, {required List<String> seatCodes, required double total}) async =>
+  static Future<bool> show(
+    BuildContext context, {
+    required List<String> seatCodes,
+    required double total,
+    List<String> snackLines = const [],
+  }) async =>
       await showDialog<bool>(
         context: context,
-        builder: (_) => PaymentDialog(seatCodes: seatCodes, total: total),
+        builder: (_) => PaymentDialog(seatCodes: seatCodes, total: total, snackLines: snackLines),
       ) ??
       false;
 
@@ -27,7 +33,8 @@ class PaymentDialog extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text('Asientos: ${seatCodes.join(', ')}'),
+            if (seatCodes.isNotEmpty) Text('Asientos: ${seatCodes.join(', ')}'),
+            for (final line in snackLines) Text(line),
             Text('Total: $amount', style: theme.textTheme.titleLarge),
             const SizedBox(height: 12),
             const ListTile(

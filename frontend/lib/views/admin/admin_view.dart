@@ -441,7 +441,7 @@ class _AdminViewState extends State<AdminView> {
           ],
         );
         return widget.standalone
-            ? AuthenticatedPageScaffold(activeTab: 5, mobileTitle: 'Panel Admin', body: list)
+            ? AuthenticatedPageScaffold(activeTab: 6, mobileTitle: 'Panel Admin', body: list)
             : list;
       },
     );

@@ -9,6 +9,7 @@ import '../events/events_view.dart';
 import '../movies/upcoming_view.dart';
 import '../plus/plus_screen.dart';
 import '../profile/profile_view.dart';
+import '../snacks/snack_shop_view.dart';
 import 'home_view.dart';
 
 class MainShellView extends StatefulWidget {
@@ -90,6 +91,7 @@ class _MainShellViewState extends State<MainShellView> {
           const EventsView(),
           const PlusScreen(),
           const ProfileView(),
+          const SnackShopView(),
           if (isAdmin) const AdminView(),
         ];
 
@@ -107,6 +109,7 @@ class _MainShellViewState extends State<MainShellView> {
               const NavigationDestination(icon: Icon(Icons.event_outlined), label: 'Eventos'),
               const NavigationDestination(icon: Icon(Icons.auto_awesome_outlined), label: 'Para ti'),
               const NavigationDestination(icon: Icon(Icons.person_outline), label: 'Perfil'),
+              const NavigationDestination(icon: Icon(Icons.fastfood_outlined), label: 'Dulcería'),
               if (isAdmin)
                 const NavigationDestination(icon: Icon(Icons.admin_panel_settings_outlined), label: 'Admin'),
             ],

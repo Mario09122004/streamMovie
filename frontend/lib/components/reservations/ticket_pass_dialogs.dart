@@ -83,8 +83,10 @@ class EnlargedPassDialog extends StatelessWidget {
                 const SizedBox(height: AppSpacing.xs),
                 Text(reservation.movieTitle, style: theme.textTheme.titleLarge, textAlign: TextAlign.center),
                 const SizedBox(height: AppSpacing.xs),
-                Text('${reservation.cinemaName} · ${reservation.roomName} (${reservation.format})', style: theme.textTheme.bodyMedium, textAlign: TextAlign.center),
-                Text('${reservation.showtimeDate} · ${reservation.showtimeTime}', style: theme.textTheme.bodySmall),
+                Text(reservation.isSnackOnly ? 'Recoge en ${reservation.cinemaName}' : '${reservation.cinemaName} · ${reservation.roomName} (${reservation.format})', style: theme.textTheme.bodyMedium, textAlign: TextAlign.center),
+                Text(reservation.isSnackOnly ? reservation.showtimeDate : '${reservation.showtimeDate} · ${reservation.showtimeTime}', style: theme.textTheme.bodySmall),
+                if (reservation.snackLines.isNotEmpty)
+                  Text('Dulcería: ${reservation.snackLines.join(', ')}', style: theme.textTheme.bodySmall, textAlign: TextAlign.center),
                 const SizedBox(height: AppSpacing.md),
                 if (reservation.seatCodes.isNotEmpty)
                   Wrap(
@@ -137,7 +139,7 @@ class ReservationConfirmedDialog extends StatelessWidget {
               children: [
                 const Icon(Icons.check_circle_rounded, color: AppColors.success, size: 42),
                 const SizedBox(height: AppSpacing.sm),
-                Text('¡Reservación Confirmada!', style: theme.textTheme.headlineMedium, textAlign: TextAlign.center),
+                Text(reservation.isSnackOnly ? '¡Pedido Confirmado!' : '¡Reservación Confirmada!', style: theme.textTheme.headlineMedium, textAlign: TextAlign.center),
                 const SizedBox(height: AppSpacing.xs),
                 Text(reservation.movieTitle, style: theme.textTheme.titleMedium, textAlign: TextAlign.center),
                 const SizedBox(height: AppSpacing.md),
@@ -145,14 +147,16 @@ class ReservationConfirmedDialog extends StatelessWidget {
                 const SizedBox(height: AppSpacing.sm),
                 Text(reservation.reservationCode, style: AppTypography.price),
                 const SizedBox(height: AppSpacing.xs),
-                Text('Asientos: ${reservation.seatCodes.join(', ')} · Total: \$${reservation.totalAmount.toStringAsFixed(2)} MXN', style: theme.textTheme.bodyMedium, textAlign: TextAlign.center),
+                Text('${reservation.isSnackOnly ? 'Recoge en ${reservation.cinemaName}' : 'Asientos: ${reservation.seatCodes.join(', ')}'} · Total: \$${reservation.totalAmount.toStringAsFixed(2)} MXN', style: theme.textTheme.bodyMedium, textAlign: TextAlign.center),
+                if (reservation.snackLines.isNotEmpty)
+                  Text('Dulcería: ${reservation.snackLines.join(', ')}', style: theme.textTheme.bodyMedium, textAlign: TextAlign.center),
                 const SizedBox(height: AppSpacing.lg),
                 Row(
                   children: [
                     Expanded(
                       child: OutlinedButton(
                         onPressed: () => Navigator.of(context).pop('billboard'),
-                        child: const Text('Ir a Cartelera'),
+                        child: Text(reservation.isSnackOnly ? 'Cerrar' : 'Ir a Cartelera'),
                       ),
                     ),
                     const SizedBox(width: AppSpacing.sm),
@@ -199,7 +203,9 @@ class CancelReservationDialog extends StatelessWidget {
         ),
         title: Text('¿Cancelar esta reservación?', style: theme.textTheme.titleLarge),
         content: Text(
-          'Se liberarán los asientos de "${reservation.movieTitle}" (${reservation.reservationCode}). Esta acción no se puede deshacer.',
+          reservation.isSnackOnly
+              ? 'Se cancelará tu pedido de dulcería (${reservation.reservationCode}). Esta acción no se puede deshacer.'
+              : 'Se liberarán los asientos de "${reservation.movieTitle}" (${reservation.reservationCode}). Esta acción no se puede deshacer.',
           style: theme.textTheme.bodyMedium,
         ),
         actions: [

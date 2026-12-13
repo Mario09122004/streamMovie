@@ -9,9 +9,10 @@ export function assertShowtimeNotStarted(startsAt: Date, now = new Date()): void
   if (startsAt <= now) throw new ConflictError('La función ya comenzó o ya terminó.')
 }
 
-export function assertCancellable(status: string, startsAt: Date, now = new Date()): void {
+/** `startsAt` es null en un pedido solo de dulcería: no hay función que ya haya empezado. */
+export function assertCancellable(status: string, startsAt: Date | null, now = new Date()): void {
   if (status !== 'confirmed') throw new ConflictError('Este boleto ya no se puede cancelar.')
-  assertShowtimeNotStarted(startsAt, now)
+  if (startsAt) assertShowtimeNotStarted(startsAt, now)
 }
 
 export function assertSeatLimit(alreadyReserved: number, requested: number): void {
