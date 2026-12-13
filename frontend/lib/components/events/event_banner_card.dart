@@ -11,13 +11,11 @@ class EventBannerCard extends StatefulWidget {
     required this.event,
     required this.isReminded,
     required this.onRemind,
-    required this.onAcquirePass,
   });
 
   final EventModel event;
   final bool isReminded;
   final VoidCallback onRemind;
-  final VoidCallback onAcquirePass;
 
   @override
   State<EventBannerCard> createState() => _EventBannerCardState();
@@ -99,27 +97,16 @@ class _EventBannerCardState extends State<EventBannerCard> {
   }
 
   Widget _buildActionRow() {
-    return Row(
-      children: [
-        Expanded(
-          child: OutlinedButton.icon(
-            onPressed: widget.onRemind,
-            style: widget.isReminded
-                ? OutlinedButton.styleFrom(side: const BorderSide(color: AppColors.secondary), foregroundColor: AppColors.secondary)
-                : null,
-            icon: Icon(widget.isReminded ? Icons.notifications_active_rounded : Icons.notifications_none_rounded, size: 15),
-            label: Text(widget.isReminded ? 'Recordatorio activo' : 'Recordarme', overflow: TextOverflow.ellipsis),
-          ),
-        ),
-        const SizedBox(width: AppSpacing.sm),
-        Expanded(
-          child: ElevatedButton.icon(
-            onPressed: widget.onAcquirePass,
-            icon: const Icon(Icons.confirmation_number_outlined, size: 15),
-            label: const Text('Adquirir Pase', overflow: TextOverflow.ellipsis),
-          ),
-        ),
-      ],
+    return SizedBox(
+      width: double.infinity,
+      child: OutlinedButton.icon(
+        onPressed: widget.onRemind,
+        style: widget.isReminded
+            ? OutlinedButton.styleFrom(side: const BorderSide(color: AppColors.secondary), foregroundColor: AppColors.secondary)
+            : null,
+        icon: Icon(widget.isReminded ? Icons.notifications_active_rounded : Icons.notifications_none_rounded, size: 15),
+        label: Text(widget.isReminded ? 'Recordatorio activo' : 'Recordarme', overflow: TextOverflow.ellipsis),
+      ),
     );
   }
 }

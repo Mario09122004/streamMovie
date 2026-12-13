@@ -51,13 +51,6 @@ class EventsController extends ChangeNotifier {
     }
   }
 
-  String buildPassCode(EventModel event) {
-    final idPart = event.id.toString().padLeft(3, '0');
-    final dayPart = event.eventDate.day.toString().padLeft(2, '0');
-    final monthPart = event.eventDate.month.toString().padLeft(2, '0');
-    return 'CINEHUB-$idPart-$dayPart$monthPart';
-  }
-
   Future<void> loadInitial() async {
     _isLoading = true;
     _errorMessage = null;

@@ -13,6 +13,7 @@ class ShowtimeModel {
     required this.format,
     required this.price,
     this.movieTitle,
+    this.durationMinutes = 0,
     this.room,
     this.seats = const [],
   });
@@ -24,6 +25,7 @@ class ShowtimeModel {
   final String format;
   final double price;
   final String? movieTitle;
+  final int durationMinutes;
   final RoomModel? room;
   final List<SeatModel> seats;
 
@@ -38,6 +40,7 @@ class ShowtimeModel {
       format: (json['format'] ?? '2D').toString(),
       price: parseDouble(json['price'], 85),
       movieTitle: json['movieTitle']?.toString(),
+      durationMinutes: parseInt(json['durationMinutes']),
       room: roomMap is Map<String, dynamic> ? RoomModel.fromJson(roomMap) : null,
       seats: rawSeats is List
           ? rawSeats.whereType<Map<String, dynamic>>().map(SeatModel.fromJson).toList()

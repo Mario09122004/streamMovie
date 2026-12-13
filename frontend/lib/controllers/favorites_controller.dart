@@ -15,6 +15,7 @@ class FavoritesController extends ChangeNotifier {
   final BookingsService _bookingsService;
   final MoviesService _moviesService;
   VoidCallback? onFavoritesChanged;
+  void Function(String message)? onError;
 
   List<MovieModel> _favoriteMovies = [];
   Set<int> _favoriteMovieIds = {};
@@ -86,6 +87,7 @@ class FavoritesController extends ChangeNotifier {
       _favoriteMovieIds = prevIds;
       _errorMessage = e.message;
       notifyListeners();
+      onError?.call(e.message);
       return e.message;
     } catch (_) {
       _favoriteMovies = prevMovies;
@@ -93,6 +95,7 @@ class FavoritesController extends ChangeNotifier {
       const msg = 'No se pudo actualizar favoritos.';
       _errorMessage = msg;
       notifyListeners();
+      onError?.call(msg);
       return msg;
     } finally {
       _pendingIds.remove(movie.id);

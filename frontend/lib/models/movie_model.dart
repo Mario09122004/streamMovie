@@ -68,13 +68,14 @@ class MovieModel {
     if (daysLeft > 0) return 'Faltan ${daysLeft}d';
     final hoursLeft = releaseDate.difference(now).inHours;
     if (hoursLeft > 0) return 'Faltan ${hoursLeft}h';
-    final d = releaseDate.day.toString().padLeft(2, '0');
-    final m = releaseDate.month.toString().padLeft(2, '0');
-    return '$d/$m/${releaseDate.year}';
+    return 'Muy pronto';
   }
 
-  String get heroBadgeLabel =>
-      isUpcoming ? 'PRÓXIMO ESTRENO · $upcomingCountdownTag' : 'EN CARTELERA';
+  String get heroBadgeLabel {
+    if (!isUpcoming) return 'EN CARTELERA';
+    final tag = upcomingCountdownTag;
+    return tag == 'Muy pronto' ? 'PRÓXIMO ESTRENO' : 'PRÓXIMO ESTRENO · $tag';
+  }
 
   MovieModel copyWith({double? avgRating, int? reviewsCount, bool? isFavorite}) {
     return MovieModel(

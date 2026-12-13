@@ -76,5 +76,6 @@ class MoviesService {
     ) as Map<String, dynamic>;
     return ReviewModel.fromJson(res['data'] as Map<String, dynamic>);
   }
-}
 
+  Future<void> deleteReview(int reviewId) => _client.delete('${ApiConstants.reviews}/$reviewId');
+}

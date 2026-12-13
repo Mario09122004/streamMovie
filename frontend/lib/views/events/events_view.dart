@@ -5,7 +5,6 @@ import '../../components/common/error_state_box.dart';
 import '../../components/common/loading_indicator.dart';
 import '../../components/events/cinema_branch_card.dart';
 import '../../components/events/event_banner_card.dart';
-import '../../components/events/event_pass_dialog.dart';
 import '../../components/events/events_mode_header.dart';
 import '../../controllers/events_controller.dart';
 import '../../core/app_scope.dart';
@@ -51,16 +50,6 @@ class _EventsViewState extends State<EventsView> {
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(content: Text(result.feedbackMessage)),
     );
-  }
-
-  Future<void> _onAcquirePass(EventsController ctrl, EventModel event) async {
-    final passCode = ctrl.buildPassCode(event);
-    final confirmed = await EventPassDialog.show(context, event: event, passCode: passCode);
-    if (confirmed && mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Pase $passCode confirmado para "${event.title}".')),
-      );
-    }
   }
 
   @override
@@ -148,7 +137,6 @@ class _EventsViewState extends State<EventsView> {
               isReminded: ctrl.isReminded(ev.id) ||
                   AppScope.of(context).notificationsController.hasReminderFor(ev.title),
               onRemind: () => _onRemind(ctrl, ev),
-              onAcquirePass: () => _onAcquirePass(ctrl, ev),
             );
           },
         );
@@ -177,7 +165,7 @@ class _EventsViewState extends State<EventsView> {
             crossAxisCount: cols,
             mainAxisSpacing: AppSpacing.lg,
             crossAxisSpacing: AppSpacing.lg,
-            mainAxisExtent: 320,
+            mainAxisExtent: 270,
           ),
           itemCount: ctrl.cinemas.length,
           itemBuilder: (_, idx) {

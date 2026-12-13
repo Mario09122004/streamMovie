@@ -1,10 +1,12 @@
 import 'package:flutter/material.dart';
 
+import 'components/common/error_state_box.dart';
 import 'components/common/loading_indicator.dart';
 import 'core/app_scope.dart';
 import 'core/theme/app_theme.dart';
 import 'views/auth/login_view.dart';
 import 'views/home/main_shell_view.dart';
+import 'views/plans/plan_view.dart';
 
 void main() {
   runApp(const MoviesApp());
@@ -25,12 +27,16 @@ class _MoviesAppState extends State<MoviesApp> {
   final GlobalKey<ScaffoldMessengerState> _messengerKey =
       GlobalKey<ScaffoldMessengerState>();
   bool _wasAuthenticated = false;
+  // Enlace de invitación (?plan=CÓDIGO): se abre al haber sesión.
+  String? _pendingPlan = Uri.base.queryParameters['plan'];
 
   @override
   void initState() {
     super.initState();
     _deps = AppDependencies();
     _deps.authController.addListener(_onAuthStateChanged);
+    _deps.favoritesController.onError = (message) => _messengerKey.currentState
+        ?.showSnackBar(SnackBar(content: Text(message)));
     if (!widget.skipSessionRestore) {
       _deps.authController.restoreSession();
     }
@@ -46,8 +52,19 @@ class _MoviesAppState extends State<MoviesApp> {
       _deps.favoritesController.clear();
       _deps.notificationsController.clear();
       _deps.navigationController.reset();
+      _deps.resetSession();
     }
     _wasAuthenticated = isAuth;
+
+    final code = _pendingPlan;
+    if (isAuth && code != null) {
+      _pendingPlan = null;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        _navigatorKey.currentState?.push(
+          MaterialPageRoute<void>(builder: (_) => PlanView(code: code)),
+        );
+      });
+    }
   }
 
   @override
@@ -76,6 +93,14 @@ class _MoviesAppState extends State<MoviesApp> {
                 _deps.authController.isInitializing) {
               return const Scaffold(
                 body: LoadingIndicator(message: 'Iniciando CineHUB...'),
+              );
+            }
+            if (_deps.authController.restoreFailed) {
+              return Scaffold(
+                body: ErrorStateBox(
+                  message: 'No se pudo conectar. Tu sesión sigue guardada.',
+                  onRetry: _deps.authController.restoreSession,
+                ),
               );
             }
             return _deps.authController.isAuthenticated

@@ -18,7 +18,7 @@ export interface CreateNotificationInput {
 export interface SocialRepositoryPort {
   listFavorites(userId: number): Promise<FavoriteEntity[]>
   addFavorite(userId: number, movieId: number): Promise<FavoriteEntity | null>
-  removeFavorite(userId: number, targetId: number): Promise<boolean>
+  removeFavorite(userId: number, movieId: number): Promise<boolean>
   listReviews(movieId?: number): Promise<ReviewEntity[]>
   listUserReviews(userId: number): Promise<ReviewEntity[]>
   findUserMovieReview(userId: number, movieId: number): Promise<ReviewEntity | null>

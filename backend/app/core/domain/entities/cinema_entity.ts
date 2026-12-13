@@ -49,6 +49,7 @@ export interface ShowtimeEntity {
   moviePosterUrl?: string | null
   movieClassification?: string
   movieDuration?: string
+  durationMinutes?: number
   cinemaName?: string
   roomName?: string
   room?: RoomEntity

@@ -30,7 +30,7 @@ class CinemaBranchCard extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Container(
-            height: 116,
+            height: 64,
             padding: const EdgeInsets.all(AppSpacing.md),
             decoration: const BoxDecoration(
               gradient: LinearGradient(
@@ -41,7 +41,10 @@ class CinemaBranchCard extends StatelessWidget {
             ),
             child: Stack(
               children: [
-                const Center(child: Icon(Icons.theaters_rounded, size: 52, color: AppColors.primary)),
+                const Align(
+                  alignment: Alignment.centerLeft,
+                  child: Icon(Icons.theaters_rounded, size: 28, color: AppColors.primary),
+                ),
                 Positioned(
                   top: 0,
                   right: 0,

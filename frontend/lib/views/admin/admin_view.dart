@@ -8,9 +8,11 @@ import '../../components/common/authenticated_page_scaffold.dart';
 import '../../components/common/loading_indicator.dart';
 import '../../components/common/max_width_container.dart';
 import '../../components/events/create_event_dialog.dart';
+import '../../controllers/admin_controller.dart';
 import '../../core/app_scope.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_theme.dart';
+import '../../models/event_model.dart';
 import '../../models/movie_model.dart';
 
 class AdminView extends StatefulWidget {
@@ -65,15 +67,42 @@ class _AdminViewState extends State<AdminView> {
     }
   }
 
-  Future<void> _showCreateEvent(BuildContext context, dynamic admin) async {
+  Future<void> _confirmDelete(
+    String title,
+    Future<String?> Function() delete, {
+    String warning =
+        'No se puede deshacer. Si la película tiene reservas, se archivará para conservar los boletos.',
+  }) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text('¿Eliminar "$title"?'),
+        content: Text(warning),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(false),
+            child: const Text('Cancelar'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(true),
+            child: const Text('Eliminar'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed == true && mounted) await _runCatalogAction(delete);
+  }
+
+  Future<void> _showEventForm(BuildContext context, AdminController admin, [EventModel? existing]) async {
     final eventsCtrl = AppScope.of(context).eventsController;
     if (eventsCtrl.cinemas.isEmpty) {
       await eventsCtrl.loadCinemas();
     }
     if (!context.mounted) return;
-    final res = await CreateEventDialog.show(context, eventsCtrl.cinemas);
+    final res = await CreateEventDialog.show(context, eventsCtrl.cinemas, existing: existing);
     if (res == null || !context.mounted) return;
-    final err = await admin.createEvent(
+    final err = await admin.saveEvent(
+      id: existing?.id,
       title: res.title,
       description: res.description,
       eventType: res.eventType,
@@ -91,7 +120,7 @@ class _AdminViewState extends State<AdminView> {
     if (context.mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text(err ?? 'Evento publicado y notificación enviada.'),
+          content: Text(err ?? (existing == null ? 'Evento publicado y notificación enviada.' : 'Evento actualizado.')),
         ),
       );
     }
@@ -100,7 +129,13 @@ class _AdminViewState extends State<AdminView> {
   Future<void> _showCreateRoom(BuildContext context, dynamic admin) async {
     final eventsCtrl = AppScope.of(context).eventsController;
     if (eventsCtrl.cinemas.isEmpty) await eventsCtrl.loadCinemas();
-    if (!context.mounted || eventsCtrl.cinemas.isEmpty) return;
+    if (!context.mounted) return;
+    if (eventsCtrl.cinemas.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(eventsCtrl.errorMessage ?? 'No hay sucursales para agregar salas.')),
+      );
+      return;
+    }
     final res = await CreateRoomDialog.show(context, eventsCtrl.cinemas);
     if (res == null || !context.mounted) return;
     final err = await admin.createRoom(
@@ -122,8 +157,16 @@ class _AdminViewState extends State<AdminView> {
       await deps.eventsController.loadCinemas();
     }
     final rooms = deps.eventsController.cinemas.expand((c) => c.rooms).toList();
-    final movies = deps.moviesController.nowPlaying;
-    if (!context.mounted || rooms.isEmpty || movies.isEmpty) return;
+    final movies = deps.adminController.catalog
+        .where((m) => m.status == 'now_playing')
+        .toList();
+    if (!context.mounted) return;
+    if (rooms.isEmpty || movies.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Hace falta al menos una sala y una película en cartelera.')),
+      );
+      return;
+    }
     final res = await CreateShowtimeDialog.show(context, movies, rooms);
     if (res == null || !context.mounted) return;
     final err = await admin.createShowtime(
@@ -146,12 +189,11 @@ class _AdminViewState extends State<AdminView> {
     final theme = Theme.of(context);
     final deps = AppScope.of(context);
     final admin = deps.adminController;
-    final movies = deps.moviesController;
 
     return ListenableBuilder(
-      listenable: Listenable.merge([admin, movies]),
+      listenable: admin,
       builder: (context, _) {
-        final catalog = [...movies.nowPlaying, ...movies.upcoming];
+        final catalog = admin.catalog;
         final list = ListView(
           padding: const EdgeInsets.symmetric(vertical: AppSpacing.lg),
           children: [
@@ -183,7 +225,7 @@ class _AdminViewState extends State<AdminView> {
                             label: const Text('Escanear / Validar QR'),
                           ),
                           OutlinedButton.icon(
-                            onPressed: () => _showCreateEvent(context, admin),
+                            onPressed: () => _showEventForm(context, admin),
                             icon: const Icon(
                               Icons.event_available_outlined,
                               size: 16,
@@ -313,6 +355,42 @@ class _AdminViewState extends State<AdminView> {
                         ),
                       ),
                   const SizedBox(height: AppSpacing.lg),
+                  Text('Eventos (${admin.events.length})', style: theme.textTheme.titleLarge),
+                  const SizedBox(height: AppSpacing.sm),
+                  ...admin.events.map(
+                    (e) => Card(
+                      child: ListTile(
+                        dense: true,
+                        title: Text(e.title),
+                        subtitle: Text('${e.formattedDate} · ${e.formattedTime}'),
+                        trailing: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            IconButton(
+                              icon: const Icon(Icons.edit_outlined, size: 18),
+                              tooltip: 'Editar evento',
+                              onPressed: () => _showEventForm(context, admin, e),
+                            ),
+                            IconButton(
+                              icon: const Icon(Icons.delete_outline, size: 18, color: AppColors.error),
+                              tooltip: 'Eliminar evento',
+                              onPressed: () => _confirmDelete(
+                                e.title,
+                                () async {
+                                  final events = AppScope.of(context).eventsController;
+                                  final err = await admin.deleteEvent(e.id);
+                                  await events.loadEvents(type: events.selectedType);
+                                  return err;
+                                },
+                                warning: 'No se puede deshacer.',
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: AppSpacing.lg),
                   Text(
                     'Catálogo (${catalog.length})',
                     style: theme.textTheme.titleLarge,
@@ -323,7 +401,9 @@ class _AdminViewState extends State<AdminView> {
                       child: ListTile(
                         dense: true,
                         title: Text(m.title),
-                        subtitle: Text('${m.status} · ${m.classification}'),
+                        subtitle: Text(
+                          '${m.status == 'upcoming' ? 'Próximamente' : 'En cartelera'} · ${m.classification}',
+                        ),
                         trailing: Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [
@@ -345,7 +425,8 @@ class _AdminViewState extends State<AdminView> {
                                 color: AppColors.error,
                               ),
                               tooltip: 'Eliminar',
-                              onPressed: () => _runCatalogAction(
+                              onPressed: () => _confirmDelete(
+                                m.title,
                                 () => admin.deleteMovie(m.id),
                               ),
                             ),

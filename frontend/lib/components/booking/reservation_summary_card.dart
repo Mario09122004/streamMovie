@@ -34,7 +34,8 @@ class ReservationSummaryCard extends StatelessWidget {
   final VoidCallback onConfirm;
   final String? posterUrl;
 
-  String _formatDateTime(DateTime dt) {
+  String _formatDateTime(DateTime utc) {
+    final dt = utc.toLocal();
     final d = dt.day.toString().padLeft(2, '0');
     final m = dt.month.toString().padLeft(2, '0');
     final hh = dt.hour.toString().padLeft(2, '0');
@@ -139,7 +140,7 @@ class ReservationSummaryCard extends StatelessWidget {
                 ),
                 const SizedBox(height: AppSpacing.lg),
                 AppPrimaryButton(
-                  label: 'Confirmar Reservación',
+                  label: 'Continuar al pago',
                   icon: Icons.confirmation_number_outlined,
                   isLoading: isSubmitting,
                   onPressed: selectedSeats.isEmpty ? null : onConfirm,

@@ -33,7 +33,7 @@ class AuthenticatedPageScaffold extends StatelessWidget {
   Widget build(BuildContext context) {
     final deps = AppScope.of(context);
     final auth = deps.authController;
-    final isDesktop = MediaQuery.sizeOf(context).width > AppSpacing.desktopBreakpoint;
+    final isDesktop = MediaQuery.sizeOf(context).width > AppSpacing.topBarBreakpoint;
 
     return ListenableBuilder(
       listenable: auth,

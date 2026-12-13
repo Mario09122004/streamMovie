@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../core/format.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/theme/app_typography.dart';
 import '../../models/showtime_model.dart';
@@ -18,8 +19,7 @@ class ShowtimeChipList extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final local = showtime.startsAt.toLocal();
-    final dateStr =
-        '${local.year}-${local.month.toString().padLeft(2, '0')}-${local.day.toString().padLeft(2, '0')}';
+    final dateStr = formatDate(local);
     final timeStr =
         '${local.hour.toString().padLeft(2, '0')}:${local.minute.toString().padLeft(2, '0')}';
     final cinemaName = showtime.room?.cinema?.name ?? 'CineHUB';

@@ -14,6 +14,8 @@ import '../../core/app_scope.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_theme.dart';
 import '../movies/movie_detail_view.dart';
+import '../plans/my_plans_view.dart';
+import '../plans/plan_view.dart';
 import '../reservations/my_reservations_view.dart';
 
 class ProfileView extends StatefulWidget {
@@ -51,12 +53,43 @@ class _ProfileViewState extends State<ProfileView> {
       availableGenres: deps.moviesController.genres,
     );
     if (res != null) {
-      await deps.authController.updateProfile(
+      final ok = await deps.authController.updateProfile(
         fullName: res.fullName,
         phone: res.phone,
         preferredGenres: res.genres,
       );
+      if (!ok && mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(deps.authController.errorMessage ?? 'No se pudo guardar.')),
+        );
+      }
     }
+  }
+
+  Future<void> _openPlan() async {
+    var code = '';
+    final entered = await showDialog<String>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Código del plan'),
+        content: TextField(
+          autofocus: true,
+          maxLength: 8,
+          textCapitalization: TextCapitalization.characters,
+          onChanged: (value) => code = value,
+          onSubmitted: (value) => Navigator.of(context).pop(value),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.of(context).pop(), child: const Text('Cancelar')),
+          TextButton(onPressed: () => Navigator.of(context).pop(code), child: const Text('Abrir')),
+        ],
+      ),
+    );
+    final clean = entered?.trim() ?? '';
+    if (clean.isEmpty || !mounted) return;
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(builder: (_) => PlanView(code: clean)),
+    );
   }
 
   @override
@@ -185,6 +218,24 @@ class _ProfileViewState extends State<ProfileView> {
             onTap: () => Navigator.of(context).push(
               MaterialPageRoute<void>(builder: (_) => const MyReservationsView()),
             ),
+          ),
+        ),
+        Card(
+          child: ListTile(
+            leading: const Icon(Icons.how_to_vote_outlined, color: AppColors.accentWarm),
+            title: const Text('Mis planes'),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () => Navigator.of(context).push(
+              MaterialPageRoute<void>(builder: (_) => const MyPlansView()),
+            ),
+          ),
+        ),
+        Card(
+          child: ListTile(
+            leading: const Icon(Icons.group_outlined, color: AppColors.accentWarm),
+            title: const Text('Abrir plan con código'),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: _openPlan,
           ),
         ),
       ],

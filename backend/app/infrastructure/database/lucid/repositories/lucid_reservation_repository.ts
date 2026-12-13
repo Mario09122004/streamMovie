@@ -14,6 +14,12 @@ import type {
   ReservationRepositoryPort,
   TicketValidationAttempt,
 } from '#core/application/ports/repositories/reservation_repository_port'
+import {
+  assertCancellable,
+  assertEntryWindow,
+  assertSeatLimit,
+  assertShowtimeNotStarted,
+} from '#core/domain/services/booking_rules'
 import { toReservationEntity } from '#infrastructure/database/lucid/repositories/lucid_booking_mappers'
 
 export class LucidReservationRepository implements ReservationRepositoryPort {
@@ -38,8 +44,16 @@ export class LucidReservationRepository implements ReservationRepositoryPort {
           .where('id', showtimeId)
           .where('isActive', true)
           .preload('movie')
+          // Serializa las reservas de una misma función (cupo y asientos).
+          .forUpdate()
           .first()
         if (!showtime) throw new ResourceNotFoundError('Función no encontrada o inactiva.')
+        assertShowtimeNotStarted(showtime.startsAt.toJSDate())
+
+        const owned = await ReservationSeat.query({ client: trx })
+          .where('showtimeId', showtime.id)
+          .whereHas('reservation', (q) => q.where('userId', userId))
+        assertSeatLimit(owned.length, seatIds.length)
 
         const seats = await Seat.query({ client: trx })
           .whereIn('id', seatIds)
@@ -116,6 +130,8 @@ export class LucidReservationRepository implements ReservationRepositoryPort {
       if (!reservation) return null
 
       if (reservation.status !== 'cancelled') {
+        await reservation.load('showtime')
+        assertCancellable(reservation.status, reservation.showtime.startsAt.toJSDate())
         reservation.status = 'cancelled'
         await reservation.useTransaction(trx).save()
         await ReservationSeat.query({ client: trx }).where('reservationId', reservation.id).delete()
@@ -147,6 +163,10 @@ export class LucidReservationRepository implements ReservationRepositoryPort {
           validatedAt: reservation.validatedAt?.toISO() ?? null,
         }
       }
+
+      await reservation.load('showtime', (sq) => sq.preload('movie'))
+      const { startsAt, movie } = reservation.showtime
+      assertEntryWindow(startsAt.toJSDate(), movie.durationMinutes)
 
       reservation.status = 'validated'
       reservation.validatedAt = DateTime.now()

@@ -66,6 +66,6 @@ export default class User extends BaseModel {
   @hasMany(() => Notification)
   declare notifications: HasMany<typeof Notification>
 
-  static accessTokens = DbAccessTokensProvider.forModel(User)
+  static accessTokens = DbAccessTokensProvider.forModel(User, { expiresIn: '7 days' })
 }
 

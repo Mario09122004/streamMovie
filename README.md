@@ -7,10 +7,94 @@
 | Capa | Tecnologías reales |
 |---|---|
 | **Frontend** | Flutter (SDK Dart `^3.13.5`), arquitectura desacoplada por capas, `ChangeNotifier` + `InheritedWidget` (`AppScope`), `http`, `shared_preferences`, `qr_flutter`, `mobile_scanner`, `url_launcher`, `pointer_interceptor` |
-| **Backend** | AdonisJS 6 (`@adonisjs/core ^6.18.0`), TypeScript `~5.8`, Arquitectura Hexagonal, Lucid ORM (`@adonisjs/lucid ^21.6.1`), VineJS (`@vinejs/vine`), Access Tokens Bearer (`@adonisjs/auth`), `@adonisjs/cors` |
+| **Backend** | AdonisJS 6 (`@adonisjs/core ^6.18.0`), TypeScript `~5.8`, Arquitectura Hexagonal, Lucid ORM (`@adonisjs/lucid ^21.6.1`), VineJS (`@vinejs/vine`), Access Tokens Bearer (`@adonisjs/auth`), `@adonisjs/cors`, `@adonisjs/limiter` |
 | **Base de Datos** | MySQL `8.4` (`utf8mb4_unicode_ci`) |
 | **Contenedores** | Docker & Docker Compose (`compose.yml` para la instancia MySQL `8.4`) |
 | **Catálogo Externo** | TMDB API v3 (`es-MX`, opcional) con adaptador resiliente y respaldo local de 26 películas |
+
+---
+
+## Novedades y cómo actualizar tu copia
+
+### Si ya tenías el proyecto funcionando
+
+Sigue estos pasos en orden, desde la raíz del proyecto. **No uses `docker compose down -v`**: borra tus datos.
+
+1. Detén el backend y el frontend y baja los cambios (`git pull`).
+2. En tu `backend/.env` cambia `TZ=UTC` por `TZ=America/Monterrey`. El archivo no se sube a git, así que nadie lo cambia por ti. Las fechas que ya tenías guardadas pueden verse desfasadas; corrígelas desde el panel Admin.
+3. Recrea el contenedor de MySQL (conserva los datos) y crea la base de pruebas, una sola vez:
+
+   ```bash
+   docker compose up -d
+   ```
+
+   ```bash
+   docker exec -i cinehub_mysql mysql -uroot -pcinehub_root_123 < docker/mysql-init/test-db.sql
+   ```
+
+4. Instala la dependencia nueva (`@adonisjs/limiter`) y corre las 2 migraciones nuevas:
+
+   ```bash
+   cd backend && npm ci && node ace migration:run && cd ..
+   ```
+
+5. Actualiza el frontend:
+
+   ```bash
+   cd frontend && flutter pub get && cd ..
+   ```
+
+6. Arranca como siempre (sección 2). Tendrás que iniciar sesión de nuevo si tu sesión ya venció.
+
+### Funciones nuevas
+
+| Función | Dónde está | Cómo funciona |
+|---|---|---|
+| **Pago simulado** | Selección de asientos → *Continuar al pago* | Muestra el total y una tarjeta de prueba. No pide ni guarda datos de tarjeta y **el servidor no verifica ningún pago**. |
+| **Mejores asientos** | Selección de asientos | Elige de 1 a 6 butacas juntas y centradas, o una accesible. |
+| **¿Me da tiempo?** | Eventos → Sucursales → Explorar Cartelera | Filtra funciones por hora de llegada, hora de salida y precio. |
+| **Plan con amigos** | Ficha de una película → *Armar plan con amigos* | Eliges de 2 a 5 horarios, compartes el enlace o código y cada quien vota. |
+| **Mis planes** | Perfil → *Mis planes* | Los planes que creaste o en los que votaste (los 20 más recientes). |
+| **Borrar mi reseña** | Ficha de una película → *Borrar* | |
+| **Editar y borrar eventos** | Panel Admin → *Eventos* | |
+
+### Reglas que cambiaron
+
+- Login y registro: máximo **10 intentos por minuto** por IP.
+- La sesión dura **7 días**.
+- Máximo **10 asientos** por persona en cada función.
+- No se puede reservar una función que ya empezó. Solo se cancelan boletos confirmados de funciones futuras.
+- El boleto se valida desde **1 hora antes** de la función hasta que termina.
+- Una película con reservas no se borra: se archiva. Importarla de nuevo la recupera.
+- Con `NODE_ENV=production` no se crean cuentas demo.
+- MySQL solo acepta conexiones desde la misma computadora (`127.0.0.1:3306`).
+
+### Otros cambios
+
+- Se corrigieron el manejo de sesión vencida, las horas de funciones y eventos, los favoritos y las notificaciones leídas por usuario.
+- El menú superior aparece a partir de 1050 px de ancho; por debajo se usan el menú lateral y la barra inferior.
+- Se quitó el pase de evento, que era simulado, y la pantalla `CinemasView`, que no se usaba.
+- Android ya pide permiso de internet e iOS el de cámara.
+
+### Antes de subir tus propios cambios
+
+`npm test` usa el puerto 3333: **detén el backend** antes de correrlo.
+
+```bash
+cd backend && npm test && npm run typecheck && cd ..
+```
+
+```bash
+cd frontend && flutter analyze && flutter test && cd ..
+```
+
+`npm run lint` todavía reporta errores de formato en archivos antiguos.
+
+### Pendiente
+
+- No se ha probado en Android ni iOS.
+- Falta una pasarela de pago real, recuperar contraseña y fotos de las sucursales.
+- `npm` reporta vulnerabilidades en dependencias que no se han revisado.
 
 ---
 
@@ -48,9 +132,16 @@ cp backend/.env.example backend/.env
 
 `backend/.env.example` ya incluye los valores listos para desarrollo local y compatibles con `compose.yml`:
 - `PORT=3333`, `HOST=0.0.0.0`, `NODE_ENV=development`
+- `TZ=America/Monterrey`: zona horaria del cine. Las fechas se guardan y se leen en esta zona; cambiarla con datos ya guardados los desfasa.
 - `DB_HOST=127.0.0.1`, `DB_PORT=3306`, `DB_USER=cinehub_user`, `DB_PASSWORD=cinehub_pass_123`, `DB_DATABASE=movies_app`
 - **`TMDB_API_KEY` (opcional):** Si tienes una API Key v3 de TMDB colócala aquí para consultar y buscar estrenos en vivo desde TMDB. **Si no se agrega (se deja vacío)**, la aplicación funciona igual utilizando automáticamente **registros de películas pre-establecidas** (`26` títulos cargados desde `FallbackCatalogAdapter` en MySQL); únicamente la búsqueda en vivo de nuevos títulos externos en el Panel Admin quedará limitada a ese catálogo pre-establecido.
-- **`frontend/` no requiere `.env`:** la URL del backend está centralizada en [`frontend/lib/core/constants/api_constants.dart`](./frontend/lib/core/constants/api_constants.dart) (`http://localhost:3333/api/v1` en Web/Desktop y `http://10.0.2.2:3333/api/v1` en Emulador Android).
+- **`frontend/` no requiere `.env`:** la URL del backend está centralizada en [`frontend/lib/core/constants/api_constants.dart`](./frontend/lib/core/constants/api_constants.dart) (`http://localhost:3333/api/v1` en Web/Desktop y `http://10.0.2.2:3333/api/v1` en Emulador Android). Para apuntar a otro servidor, sin tocar el código:
+
+  ```bash
+  flutter build web --dart-define=API_URL=https://mi-api.com/api/v1
+  ```
+
+  En un teléfono real usa HTTPS: Android (release) e iOS bloquean HTTP sin cifrar.
 
 ### Paso 3: Levantar MySQL con Docker, migrar e iniciar el Backend
 
@@ -84,7 +175,7 @@ npm run dev
 > - Importa hasta **~28 películas** desde TMDB (páginas 1 y 2 en `es-MX`), o **26 registros de películas pre-establecidas** (`FallbackCatalogAdapter`) si `TMDB_API_KEY` está vacío.
 > - Crea **3 sucursales** en Durango (`CineHUB Paseo Durango`, `CineHUB Centro Histórico` y `CineHUB Galerías Norte`), sus salas (`2D`, `3D`, `IMAX`, `VIP`) y mapas completos de **48 asientos** (`A1`–`F8`).
 > - Genera funciones para **hoy y mañana** en cartelera activa.
-> - Crea eventos de prueba en las 4 categorías (`festival`, `premiere`, `marathon`, `special`), reseña inicial, notificaciones de bienvenida y las 2 cuentas demo.
+> - Crea eventos de prueba en las 4 categorías (`festival`, `premiere`, `marathon`, `special`), reseña inicial, notificaciones de bienvenida y las 2 cuentas demo (salvo con `NODE_ENV=production`).
 
 ### Paso 4: Levantar el Frontend Web (`frontend/`)
 
@@ -127,7 +218,11 @@ Si prefieres usar tu propia instalación local de MySQL 8 en lugar de Docker:
 
 ## 3. Credenciales de Acceso para Pruebas
 
-`AutoBootstrapService` crea automáticamente dos cuentas listas para probar toda la aplicación:
+`AutoBootstrapService` crea dos cuentas de prueba **solo fuera de producción**.
+
+> Con `NODE_ENV=production` no se crea ninguna cuenta y el registro siempre da rol `user`. Para tener un administrador, registra la cuenta y cambia su rol en MySQL: `UPDATE users SET role = 'admin' WHERE email = 'tu@correo.com';`
+>
+> Una base que ya haya arrancado en desarrollo conserva las cuentas demo: bórralas o cambia su contraseña antes de publicarla.
 
 | Rol | Correo | Contraseña | Capacidades |
 |---|---|---|---|
@@ -157,7 +252,7 @@ streamMovie/
 │   ├── start/
 │   │   ├── env.ts                      # Validación estricta de variables de entorno
 │   │   └── routes.ts                   # Definición de rutas /api/v1
-│   ├── database/migrations/            # 19 migraciones incrementales de MySQL
+│   ├── database/migrations/            # 21 migraciones incrementales de MySQL
 │   └── app/
 │       ├── core/
 │       │   ├── domain/                 # Entidades y DomainErrors
@@ -172,7 +267,7 @@ streamMovie/
 └── frontend/
     ├── web/                            # Metadatos Web / PWA (CineHUB)
     ├── android/ & ios/                 # Configuración móvil (CineHUB)
-    ├── test/widget_test.dart           # Pruebas de widgets
+    ├── test/                           # Pruebas de widgets, sesión y reservas
     └── lib/
         ├── main.dart                   # Entrada CineHUB y manejo global de sesión
         ├── core/                       # AppScope, ApiClient, ApiConstants y core/theme/
@@ -187,7 +282,7 @@ streamMovie/
 
 ## 5. Modelo de Base de Datos (Mermaid ER)
 
-El esquema `movies_app` consta de **15 tablas** generadas mediante las migraciones en `backend/database/migrations/`:
+El esquema `movies_app` consta de **19 tablas** generadas mediante las migraciones en `backend/database/migrations/`:
 
 ```mermaid
 erDiagram
@@ -211,6 +306,15 @@ erDiagram
     showtimes ||--o{ reservation_seats : "bloquea"
     seats ||--o{ reservation_seats : "ocupa"
     users ||--o{ notifications : "recibe"
+    users ||--o{ notification_reads : "lee"
+    users ||--o{ plans : "arma"
+    movies ||--o{ plans : "se planea"
+    plans ||--o{ plan_showtimes : "propone"
+    showtimes ||--o{ plan_showtimes : "opción"
+    plans ||--o{ plan_votes : "recibe"
+    users ||--o{ plan_votes : "vota"
+    showtimes ||--o{ plan_votes : "elegida"
+    notifications ||--o{ notification_reads : "marcada en"
     movies ||--o{ notifications : "vincula"
 
     users {
@@ -336,6 +440,27 @@ erDiagram
         int seat_id FK
         decimal price
     }
+    plans {
+        int id PK
+        string code UK
+        int owner_id FK
+        int movie_id FK
+        timestamp created_at
+    }
+    plan_showtimes {
+        int plan_id PK
+        int showtime_id PK
+    }
+    plan_votes {
+        int plan_id PK
+        int user_id PK
+        int showtime_id FK
+    }
+    notification_reads {
+        int id PK
+        int notification_id FK
+        int user_id FK
+    }
     notifications {
         int id PK
         int user_id FK
@@ -360,11 +485,13 @@ Todas las rutas parten de `http://localhost:3333/api/v1`.
 | Método | Ruta | Auth / Rol | Descripción |
 |---|---|---|---|
 | `GET` | `/api/v1/health` | Pública | Verifica disponibilidad del servicio (`cinehub-api`). |
-| `POST` | `/api/v1/auth/register` | Pública | Registra un cliente nuevo y emite Bearer Token. |
+| `POST` | `/api/v1/auth/register` | Pública | Registra un cliente nuevo y emite Bearer Token (caduca en 7 días). |
 | `POST` | `/api/v1/auth/login` | Pública | Valida credenciales (`scrypt`) y devuelve token + perfil. |
 | `POST` | `/api/v1/auth/logout` | `Bearer` | Revoca el Access Token activo. |
 | `GET` | `/api/v1/users/me` | `Bearer` | Obtiene perfil y géneros preferidos del usuario. |
 | `PATCH` / `PUT` | `/api/v1/users/me` | `Bearer` | Actualiza `fullName`, `phone`, `avatarUrl` y `preferredGenres`. |
+
+Registro y login comparten un límite de 10 intentos por minuto por IP (`429`).
 
 ### Películas, Estrenos, Géneros y Recomendaciones PLUS
 
@@ -393,9 +520,9 @@ Todas las rutas parten de `http://localhost:3333/api/v1`.
 
 | Método | Ruta | Auth / Rol | Descripción |
 |---|---|---|---|
-| `POST` | `/api/v1/reservations` | `Bearer` | Crea reserva en transacción ACID, bloquea asientos (`UNIQUE(showtime_id, seat_id)`) y genera notificación. |
+| `POST` | `/api/v1/reservations` | `Bearer` | Crea reserva en transacción ACID (máximo 10 asientos por usuario y función; no admite funciones ya iniciadas), bloquea asientos (`UNIQUE(showtime_id, seat_id)`) y genera notificación. |
 | `GET` | `/api/v1/reservations/me` | `Bearer` | Devuelve los boletos del usuario enriquecidos con película, sucursal, sala, fecha/hora y código QR. |
-| `PATCH` | `/api/v1/reservations/:id/cancel` | `Bearer` | Cancela una reservación confirmada y libera los asientos. |
+| `PATCH` | `/api/v1/reservations/:id/cancel` | `Bearer` | Cancela una reservación confirmada, antes de que inicie la función, y libera los asientos. |
 | `GET` | `/api/v1/favorites` | `Bearer` | Lista películas marcadas en favoritos. |
 | `POST` | `/api/v1/favorites` | `Bearer` | Agrega película a favoritos (`{ movieId }`). |
 | `DELETE` | `/api/v1/favorites/:id` | `Bearer` | Elimina un favorito por ID de registro o película. |
@@ -408,6 +535,15 @@ Todas las rutas parten de `http://localhost:3333/api/v1`.
 | `PATCH` | `/api/v1/notifications/:id/read` | `Bearer` | Marca una notificación específica como vista. |
 | `POST` | `/api/v1/notifications/reminders` | `Bearer` | Guarda un recordatorio real para eventos/estrenos evitando duplicados. |
 
+### Plan con amigos
+
+| Método | Ruta | Auth / Rol | Descripción |
+|---|---|---|---|
+| `POST` | `/api/v1/plans` | `Bearer` | Crea un plan con 2 a 5 funciones futuras de la misma película (`{ showtimeIds }`). Devuelve el código. |
+| `GET` | `/api/v1/plans` | `Bearer` | Mis planes: los que creaste o en los que votaste (los 20 más recientes). |
+| `GET` | `/api/v1/plans/:code` | `Bearer` | Opciones, precio por persona y nombres de pila de quienes votaron. Cualquiera con el código puede verlo. |
+| `PUT` | `/api/v1/plans/:code/vote` | `Bearer` | Vota o cambia el voto (`{ showtimeId }`). El primer voto avisa al creador. |
+
 ### Administración y Validación QR (`/api/v1/admin`)
 
 Todos los endpoints bajo `/api/v1/admin` requieren `Bearer Token` con rol `admin`.
@@ -418,12 +554,12 @@ Todos los endpoints bajo `/api/v1/admin` requieren `Bearer Token` con rol `admin
 | `GET` | `/api/v1/admin/tmdb/search` | Busca títulos directamente en TMDB para importar. |
 | `POST` | `/api/v1/admin/movies/import-tmdb` | Importa película desde TMDB por `tmdbId` y emite notificación. |
 | `POST` | `/api/v1/admin/catalog/sync` | Ejecuta sincronización incremental del catálogo (~28 títulos) y funciones. |
-| `POST` / `PUT` / `DELETE` | `/api/v1/admin/movies(/:id)` | CRUD manual de películas. |
+| `POST` / `PUT` / `DELETE` | `/api/v1/admin/movies(/:id)` | CRUD manual de películas. Borrar una con reservas la archiva. |
 | `POST` / `PUT` / `DELETE` | `/api/v1/admin/events(/:id)` | CRUD de eventos especiales. |
 | `POST` | `/api/v1/admin/cinemas` | Crea una nueva sucursal. |
 | `POST` | `/api/v1/admin/rooms` | Crea una sala y autogenera sus 48 asientos (`A1`–`F8`). |
-| `POST` | `/api/v1/admin/showtimes` | Programa una nueva función para película y sala. |
-| `POST` | `/api/v1/admin/tickets/validate` | Valida un código QR (`MOV-XXXXXX`) con protección anti-reuso (`200` primer ingreso, `409` si ya fue validado o cancelado). |
+| `POST` | `/api/v1/admin/showtimes` | Programa una nueva función para película y sala (`409` si se solapa con otra). |
+| `POST` | `/api/v1/admin/tickets/validate` | Valida un código QR (`MOV-XXXXXX`) con protección anti-reuso, desde 60 min antes de la función hasta que termina (`200` primer ingreso, `409` si ya fue validado o cancelado). |
 
 ---
 
@@ -433,7 +569,7 @@ Todos los endpoints bajo `/api/v1/admin` requieren `Bearer Token` con rol `admin
 
 1. **Reserva en Auditorio 3D/2D (`usuario@moviesapp.com`):**
    - Entra a cualquier película en **Cartelera**, selecciona día (`Hoy`, `Mañana`) y horario, y elige tus butacas en la vista **2D** o **Vista 3D**.
-   - Confirma tu reservación: verás tu código (`MOV-XXXXXX`) y subirán tus notificaciones en la campana del Header.
+   - Pulsa **Continuar al pago** y después **Pagar** (es simulado): verás tu código (`MOV-XXXXXX`) y subirán tus notificaciones en la campana del Header.
    - Abre **Mi Perfil → Mis Boletos** para visualizar tu **Pase Digital** con su código **QR escaneable**.
 2. **Validación QR Anti-Reuso (`admin@moviesapp.com`):**
    - Inicia sesión como administrador, entra a **Admin → Escanear / Validar QR**.
@@ -450,12 +586,21 @@ Todos los endpoints bajo `/api/v1/admin` requieren `Bearer Token` con rol `admin
 # Ver logs en vivo del contenedor MySQL
 docker compose logs -f
 
-# Verificar estado de las 19 migraciones en backend/
+# Verificar estado de las 21 migraciones en backend/
 cd backend && node ace migration:status
 
 # Verificación estática de TypeScript y Flutter
 cd backend && npm run typecheck
 cd frontend && flutter analyze && flutter test
+
+# Tests del backend (necesitan MySQL arriba; usan la base movies_app_test)
+cd backend && npm test
+```
+
+Con un volumen de Docker nuevo la base de pruebas se crea sola. En uno que ya existía, créala una vez:
+
+```bash
+docker exec -i cinehub_mysql mysql -uroot -pcinehub_root_123 < docker/mysql-init/test-db.sql
 ```
 
 ### Reiniciar Base de Datos desde Cero
