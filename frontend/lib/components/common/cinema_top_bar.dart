@@ -31,6 +31,7 @@ class CinemaTopBar extends StatelessWidget {
     (0, 'Cartelera'),
     (1, 'Estrenos'),
     (2, 'Eventos'),
+    (5, 'Dulcería'),
     (3, 'Recomendaciones'),
     (4, 'Mi Perfil'),
   ];
@@ -76,8 +77,8 @@ class CinemaTopBar extends StatelessWidget {
             ),
             if (isAdmin)
               TextButton.icon(
-                onPressed: () => onSelectIndex(5),
-                style: currentIndex == 5
+                onPressed: () => onSelectIndex(6),
+                style: currentIndex == 6
                     ? TextButton.styleFrom(
                         foregroundColor: AppColors.primary,
                         backgroundColor: AppColors.primary.withValues(alpha: 0.14),

@@ -22,10 +22,29 @@ export const updateReviewValidator = vine.compile(
   })
 )
 
+const snackList = () =>
+  vine
+    .array(
+      vine.object({
+        snackId: vine.number().positive().withoutDecimals(),
+        quantity: vine.number().min(1).max(10).withoutDecimals(),
+      })
+    )
+    .maxLength(20)
+    .distinct('snackId')
+
+export const createSnackOrderValidator = vine.compile(
+  vine.object({
+    cinemaId: vine.number().positive(),
+    snacks: snackList().minLength(1),
+  })
+)
+
 export const createReservationValidator = vine.compile(
   vine.object({
     showtimeId: vine.number().positive(),
     seatIds: vine.array(vine.number().positive()).minLength(1).maxLength(10),
+    snacks: snackList().optional(),
   })
 )
 
@@ -58,4 +77,3 @@ export const createShowtimeValidator = vine.compile(
     price: vine.number().positive(),
   })
 )
-

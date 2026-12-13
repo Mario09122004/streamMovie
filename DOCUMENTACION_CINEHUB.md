@@ -1443,7 +1443,7 @@ curl -s http://localhost:3333/api/v1/recommendations \
 
 #### Paso 5: Reserva de Asientos 3D, Pase Digital QR y Campana de Notificaciones
 1. Desde el detalle o cartelera, selecciona una función por día (`Hoy`, `Mañana`) y horario.
-2. En **Selección de Asientos**, alterna entre **Vista 3D** y **Vista 2D**, elige tus butacas disponibles (las ocupadas aparecen bloqueadas) y pulsa **"Continuar al pago"**. El pago es **simulado**: se muestra el total con una tarjeta de prueba, no se cobra ni se guarda ningún dato, y al pulsar **"Pagar"** se crea la reservación.
+2. En **Selección de Asientos**, alterna entre **Vista 3D** y **Vista 2D**, elige tus butacas disponibles (las ocupadas aparecen bloqueadas) y pulsa **"Continuar al pago"**. Sigue el paso de **dulcería** (opcional). También puedes comprar sin boleto desde la sección **Dulcería** del menú. El pago es **simulado**: se muestra el total con una tarjeta de prueba, no se cobra ni se guarda ningún dato, y al pulsar **"Pagar"** se crea la reservación.
 3. Abre el diálogo de confirmación y dirígete a **Mi Perfil → Mis Boletos** para visualizar tu **Pase Digital** con código único (`MOV-XXXXXX`) y **código QR escaneable** (haz clic sobre el QR para ampliarlo o copiar el código).
 4. Haz clic en la **campana de notificaciones** del encabezado global (con contador rojo en vivo) para abrir el desplegable, marcar alertas individuales con **"Marcar vista"** o usar **"Marcar todas como vistas"**.
 

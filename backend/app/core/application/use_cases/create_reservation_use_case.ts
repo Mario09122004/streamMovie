@@ -1,4 +1,8 @@
-import type { ReservationEntity } from '#core/domain/entities/booking_entity'
+import type {
+  ReservationEntity,
+  SnackEntity,
+  SnackOrder,
+} from '#core/domain/entities/booking_entity'
 import { DomainError } from '#core/domain/errors/domain_error'
 import { ResourceNotFoundError } from '#core/domain/errors/resource_not_found_error'
 import type { ReservationRepositoryPort } from '#core/application/ports/repositories/reservation_repository_port'
@@ -6,12 +10,40 @@ import type { ReservationRepositoryPort } from '#core/application/ports/reposito
 export class CreateReservationUseCase {
   constructor(private readonly reservations: ReservationRepositoryPort) {}
 
-  async execute(userId: number, showtimeId: number, seatIds: number[]): Promise<ReservationEntity> {
+  async execute(
+    userId: number,
+    showtimeId: number,
+    seatIds: number[],
+    snacks: SnackOrder[] = []
+  ): Promise<ReservationEntity> {
     const uniqueSeatIds = [...new Set(seatIds)]
     if (uniqueSeatIds.length === 0) {
       throw new DomainError('Debes seleccionar al menos un asiento.', 'EMPTY_SEATS', 400)
     }
-    return this.reservations.createBooking(userId, showtimeId, uniqueSeatIds)
+    return this.reservations.createBooking(userId, showtimeId, uniqueSeatIds, snacks)
+  }
+}
+
+export class CreateSnackOrderUseCase {
+  constructor(private readonly reservations: ReservationRepositoryPort) {}
+
+  async execute(
+    userId: number,
+    cinemaId: number,
+    snacks: SnackOrder[]
+  ): Promise<ReservationEntity> {
+    if (snacks.length === 0) {
+      throw new DomainError('Elige al menos un producto.', 'EMPTY_ORDER', 400)
+    }
+    return this.reservations.createSnackOrder(userId, cinemaId, snacks)
+  }
+}
+
+export class ListSnacksUseCase {
+  constructor(private readonly reservations: ReservationRepositoryPort) {}
+
+  async execute(): Promise<SnackEntity[]> {
+    return this.reservations.findActiveSnacks()
   }
 }
 
@@ -34,4 +66,3 @@ export class CancelReservationUseCase {
     return cancelled
   }
 }
-

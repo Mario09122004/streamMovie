@@ -37,6 +37,7 @@ class ApiConstants {
   static const String plans = '/plans';
   static const String favorites = '/favorites';
   static const String reviews = '/reviews';
+  static const String snacks = '/snacks';
   static const String reservations = '/reservations';
   static const String myReservations = '/reservations/me';
   static const String notifications = '/notifications';

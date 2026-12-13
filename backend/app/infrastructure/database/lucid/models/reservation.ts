@@ -5,6 +5,8 @@ import type { ReservationStatus } from '#core/domain/entities/booking_entity'
 import User from '#models/user'
 import Showtime from '#models/showtime'
 import ReservationSeat from '#models/reservation_seat'
+import ReservationSnack from '#models/reservation_snack'
+import Cinema from '#models/cinema'
 
 export default class Reservation extends BaseModel {
   @column({ isPrimary: true })
@@ -14,7 +16,11 @@ export default class Reservation extends BaseModel {
   declare userId: number
 
   @column()
-  declare showtimeId: number
+  declare showtimeId: number | null
+
+  /** Solo en pedidos de dulcería sin función. */
+  @column()
+  declare cinemaId: number | null
 
   @column()
   declare reservationCode: string
@@ -40,10 +46,15 @@ export default class Reservation extends BaseModel {
   @belongsTo(() => User)
   declare user: BelongsTo<typeof User>
 
+  @belongsTo(() => Cinema)
+  declare cinema: BelongsTo<typeof Cinema>
+
   @belongsTo(() => Showtime)
   declare showtime: BelongsTo<typeof Showtime>
 
   @hasMany(() => ReservationSeat)
   declare reservationSeats: HasMany<typeof ReservationSeat>
-}
 
+  @hasMany(() => ReservationSnack)
+  declare reservationSnacks: HasMany<typeof ReservationSnack>
+}

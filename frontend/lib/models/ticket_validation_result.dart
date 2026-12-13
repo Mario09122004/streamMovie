@@ -17,6 +17,7 @@ class TicketValidationResult {
     required this.time,
     this.posterUrl,
     this.seats = const [],
+    this.snacks = const [],
   });
 
   final int reservationId;
@@ -34,6 +35,7 @@ class TicketValidationResult {
   final String date;
   final String time;
   final List<String> seats;
+  final List<String> snacks;
 
   factory TicketValidationResult.fromJson(Map<String, dynamic> json) {
     final rawSeats = json['seats'];
@@ -57,6 +59,7 @@ class TicketValidationResult {
       date: (json['date'] ?? '').toString(),
       time: (json['time'] ?? '').toString(),
       seats: seats,
+      snacks: (json['snacks'] as List<dynamic>? ?? []).map((s) => s.toString()).toList(),
     );
   }
 }

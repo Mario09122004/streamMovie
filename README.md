@@ -18,38 +18,51 @@
 
 ### Si ya tenías el proyecto funcionando
 
-Sigue estos pasos en orden, desde la raíz del proyecto. **No uses `docker compose down -v`**: borra tus datos.
+Desde la raíz del proyecto, con el backend y el frontend detenidos. **No uses `docker compose down -v`**: borra tus datos.
 
-1. Detén el backend y el frontend y baja los cambios (`git pull`).
-2. En tu `backend/.env` cambia `TZ=UTC` por `TZ=America/Monterrey`. El archivo no se sube a git, así que nadie lo cambia por ti. Las fechas que ya tenías guardadas pueden verse desfasadas; corrígelas desde el panel Admin.
-3. Recrea el contenedor de MySQL (conserva los datos) y crea la base de pruebas, una sola vez:
+1. Baja los cambios:
+
+   ```bash
+   git pull
+   ```
+
+2. Levanta MySQL:
 
    ```bash
    docker compose up -d
    ```
 
-   ```bash
-   docker exec -i cinehub_mysql mysql -uroot -pcinehub_root_123 < docker/mysql-init/test-db.sql
-   ```
-
-4. Instala la dependencia nueva (`@adonisjs/limiter`) y corre las 2 migraciones nuevas:
+3. Instala dependencias y corre **las migraciones pendientes** (es seguro repetirlo: solo aplica las que te faltan):
 
    ```bash
    cd backend && npm ci && node ace migration:run && cd ..
    ```
 
-5. Actualiza el frontend:
+4. Actualiza el frontend:
 
    ```bash
    cd frontend && flutter pub get && cd ..
    ```
 
-6. Arranca como siempre (sección 2). Tendrás que iniciar sesión de nuevo si tu sesión ya venció.
+5. Arranca como siempre ([sección 2](#2-instalación-y-puesta-en-marcha-de-cero-a-corriendo), pasos 3 y 4).
+
+Las migraciones de dulcería son `1796430248413_create_snacks_tables` (crea las tablas y carga el catálogo) y `1796430248414_allow_snack_only_reservations` (permite pedidos sin función).
+
+**Solo si tu copia es anterior a la versión de seguridad y pago simulado**, haz además esto una vez:
+
+- En `backend/.env` cambia `TZ=UTC` por `TZ=America/Monterrey` (el archivo no está en git). Las fechas ya guardadas pueden verse desfasadas; corrígelas desde el panel Admin.
+- Crea la base de pruebas, después del paso 2:
+
+  ```bash
+  docker exec -i cinehub_mysql mysql -uroot -pcinehub_root_123 < docker/mysql-init/test-db.sql
+  ```
 
 ### Funciones nuevas
 
 | Función | Dónde está | Cómo funciona |
 |---|---|---|
+| **Dulcería en la compra** | Selección de asientos → *Continuar al pago* | Paso 2 de la compra, se puede saltar. Hasta 10 unidades por producto; el servidor calcula el total. |
+| **Sección Dulcería** | Menú → *Dulcería* | Compra para llevar sin boleto: eliges sucursal, pagas (simulado) y recoges con el QR, que el admin valida una sola vez. Se puede cancelar mientras no se haya entregado. |
 | **Pago simulado** | Selección de asientos → *Continuar al pago* | Muestra el total y una tarjeta de prueba. No pide ni guarda datos de tarjeta y **el servidor no verifica ningún pago**. |
 | **Mejores asientos** | Selección de asientos | Elige de 1 a 6 butacas juntas y centradas, o una accesible. |
 | **¿Me da tiempo?** | Eventos → Sucursales → Explorar Cartelera | Filtra funciones por hora de llegada, hora de salida y precio. |
@@ -72,7 +85,7 @@ Sigue estos pasos en orden, desde la raíz del proyecto. **No uses `docker compo
 ### Otros cambios
 
 - Se corrigieron el manejo de sesión vencida, las horas de funciones y eventos, los favoritos y las notificaciones leídas por usuario.
-- El menú superior aparece a partir de 1050 px de ancho; por debajo se usan el menú lateral y la barra inferior.
+- El menú superior aparece a partir de 1150 px de ancho; por debajo se usan el menú lateral y la barra inferior.
 - Se quitó el pase de evento, que era simulado, y la pantalla `CinemasView`, que no se usaba.
 - Android ya pide permiso de internet e iOS el de cámara.
 
@@ -164,7 +177,7 @@ docker exec cinehub_mysql mysql -uroot -pcinehub_root_123 -e \
 
 ```bash
 cd backend
-npm install
+npm ci
 node ace generate:key
 node ace migration:run
 npm run dev
@@ -208,7 +221,7 @@ Si prefieres usar tu propia instalación local de MySQL 8 en lugar de Docker:
 3. Ejecuta el backend y el frontend por separado:
    ```bash
    # Terminal 1 (Backend)
-   cd backend && npm install && node ace generate:key && node ace migration:run && npm run dev
+   cd backend && npm ci && node ace generate:key && node ace migration:run && npm run dev
 
    # Terminal 2 (Frontend)
    cd frontend && flutter pub get && flutter run -d chrome --web-port 8080
@@ -252,7 +265,7 @@ streamMovie/
 │   ├── start/
 │   │   ├── env.ts                      # Validación estricta de variables de entorno
 │   │   └── routes.ts                   # Definición de rutas /api/v1
-│   ├── database/migrations/            # 21 migraciones incrementales de MySQL
+│   ├── database/migrations/            # 23 migraciones incrementales de MySQL
 │   └── app/
 │       ├── core/
 │       │   ├── domain/                 # Entidades y DomainErrors
@@ -282,7 +295,7 @@ streamMovie/
 
 ## 5. Modelo de Base de Datos (Mermaid ER)
 
-El esquema `movies_app` consta de **19 tablas** generadas mediante las migraciones en `backend/database/migrations/`:
+El esquema `movies_app` consta de **21 tablas** generadas mediante las migraciones en `backend/database/migrations/`:
 
 ```mermaid
 erDiagram
@@ -314,6 +327,9 @@ erDiagram
     plans ||--o{ plan_votes : "recibe"
     users ||--o{ plan_votes : "vota"
     showtimes ||--o{ plan_votes : "elegida"
+    cinemas ||--o{ reservations : "recoge dulceria"
+    reservations ||--o{ reservation_snacks : "incluye"
+    snacks ||--o{ reservation_snacks : "se vende"
     notifications ||--o{ notification_reads : "marcada en"
     movies ||--o{ notifications : "vincula"
 
@@ -426,12 +442,13 @@ erDiagram
     reservations {
         int id PK
         int user_id FK
-        int showtime_id FK
+        int showtime_id FK "nulo en pedidos de dulceria"
         string reservation_code UK
         decimal total_amount
         enum status "confirmed | cancelled | validated"
         timestamp validated_at
         int validated_by FK
+        int cinema_id FK "solo pedidos de dulceria"
     }
     reservation_seats {
         int id PK
@@ -455,6 +472,20 @@ erDiagram
         int plan_id PK
         int user_id PK
         int showtime_id FK
+    }
+    snacks {
+        int id PK
+        string name UK
+        string description
+        decimal price
+        boolean is_active
+    }
+    reservation_snacks {
+        int id PK
+        int reservation_id FK
+        int snack_id FK
+        int quantity
+        decimal unit_price
     }
     notification_reads {
         int id PK
@@ -521,8 +552,10 @@ Registro y login comparten un límite de 10 intentos por minuto por IP (`429`).
 | Método | Ruta | Auth / Rol | Descripción |
 |---|---|---|---|
 | `POST` | `/api/v1/reservations` | `Bearer` | Crea reserva en transacción ACID (máximo 10 asientos por usuario y función; no admite funciones ya iniciadas), bloquea asientos (`UNIQUE(showtime_id, seat_id)`) y genera notificación. |
+| `POST` | `/api/v1/reservations/snacks` | `Bearer` | Pedido solo de dulcería (`{ cinemaId, snacks }`). |
+| `GET` | `/api/v1/snacks` | `Bearer` | Catálogo de dulcería. Se compra con `snacks: [{ snackId, quantity }]` en `POST /reservations`. |
 | `GET` | `/api/v1/reservations/me` | `Bearer` | Devuelve los boletos del usuario enriquecidos con película, sucursal, sala, fecha/hora y código QR. |
-| `PATCH` | `/api/v1/reservations/:id/cancel` | `Bearer` | Cancela una reservación confirmada, antes de que inicie la función, y libera los asientos. |
+| `PATCH` | `/api/v1/reservations/:id/cancel` | `Bearer` | Cancela una reservación confirmada, antes de que inicie la función, y libera los asientos. Un pedido solo de dulcería se puede cancelar mientras no se haya entregado. |
 | `GET` | `/api/v1/favorites` | `Bearer` | Lista películas marcadas en favoritos. |
 | `POST` | `/api/v1/favorites` | `Bearer` | Agrega película a favoritos (`{ movieId }`). |
 | `DELETE` | `/api/v1/favorites/:id` | `Bearer` | Elimina un favorito por ID de registro o película. |
@@ -569,7 +602,7 @@ Todos los endpoints bajo `/api/v1/admin` requieren `Bearer Token` con rol `admin
 
 1. **Reserva en Auditorio 3D/2D (`usuario@moviesapp.com`):**
    - Entra a cualquier película en **Cartelera**, selecciona día (`Hoy`, `Mañana`) y horario, y elige tus butacas en la vista **2D** o **Vista 3D**.
-   - Pulsa **Continuar al pago** y después **Pagar** (es simulado): verás tu código (`MOV-XXXXXX`) y subirán tus notificaciones en la campana del Header.
+   - Pulsa **Continuar al pago**, agrega dulcería si quieres y después **Pagar** (es simulado): verás tu código (`MOV-XXXXXX`) y subirán tus notificaciones en la campana del Header.
    - Abre **Mi Perfil → Mis Boletos** para visualizar tu **Pase Digital** con su código **QR escaneable**.
 2. **Validación QR Anti-Reuso (`admin@moviesapp.com`):**
    - Inicia sesión como administrador, entra a **Admin → Escanear / Validar QR**.
@@ -586,7 +619,7 @@ Todos los endpoints bajo `/api/v1/admin` requieren `Bearer Token` con rol `admin
 # Ver logs en vivo del contenedor MySQL
 docker compose logs -f
 
-# Verificar estado de las 21 migraciones en backend/
+# Verificar estado de las 23 migraciones en backend/
 cd backend && node ace migration:status
 
 # Verificación estática de TypeScript y Flutter

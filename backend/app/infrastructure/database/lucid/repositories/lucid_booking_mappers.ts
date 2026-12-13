@@ -90,6 +90,7 @@ export const toReservationEntity = (r: Reservation): ReservationEntity => ({
   id: r.id,
   userId: r.userId,
   showtimeId: r.showtimeId,
+  pickupCinemaName: r.cinema?.name ?? null,
   reservationCode: r.reservationCode,
   totalAmount: r.totalAmount,
   status: r.status,
@@ -104,5 +105,9 @@ export const toReservationEntity = (r: Reservation): ReservationEntity => ({
     seatCode: rs.seat?.seatCode ?? '',
     price: rs.price,
   })),
+  snacks: (r.reservationSnacks ?? []).map((line) => ({
+    name: line.snack?.name ?? '',
+    quantity: line.quantity,
+    unitPrice: line.unitPrice,
+  })),
 })
-

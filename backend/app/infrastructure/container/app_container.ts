@@ -31,6 +31,8 @@ import {
   CancelReservationUseCase,
   CreateReservationUseCase,
   ListMyReservationsUseCase,
+  ListSnacksUseCase,
+  CreateSnackOrderUseCase,
 } from '#core/application/use_cases/create_reservation_use_case'
 import {
   AddFavoriteUseCase,
@@ -111,6 +113,8 @@ export class AppContainer {
     this.socialRepo
   )
   readonly createReservation = new CreateReservationUseCase(this.reservationRepo)
+  readonly createSnackOrder = new CreateSnackOrderUseCase(this.reservationRepo)
+  readonly listSnacks = new ListSnacksUseCase(this.reservationRepo)
   readonly listMyReservations = new ListMyReservationsUseCase(this.reservationRepo)
   readonly cancelReservation = new CancelReservationUseCase(this.reservationRepo)
   readonly listFavorites = new ListFavoritesUseCase(this.socialRepo)

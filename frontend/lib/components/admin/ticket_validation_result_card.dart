@@ -63,8 +63,8 @@ class TicketValidationResultCard extends StatelessWidget {
                   children: [
                     Text(data.movieTitle, style: theme.textTheme.titleMedium, maxLines: 2, overflow: TextOverflow.ellipsis),
                     const SizedBox(height: 2),
-                    Text('${data.cinemaName} · ${data.roomName} (${data.format})', style: theme.textTheme.bodySmall),
-                    Text('${data.date} · ${data.time} hrs', style: theme.textTheme.bodySmall),
+                    Text(data.format.isEmpty ? data.cinemaName : '${data.cinemaName} · ${data.roomName} (${data.format})', style: theme.textTheme.bodySmall),
+                    if (data.date.isNotEmpty) Text('${data.date} · ${data.time} hrs', style: theme.textTheme.bodySmall),
                     Text('Titular: ${data.holderName}', style: theme.textTheme.bodySmall?.copyWith(color: AppColors.textPrimary)),
                     const SizedBox(height: AppSpacing.xs),
                     Wrap(
@@ -76,6 +76,10 @@ class TicketValidationResultCard extends StatelessWidget {
               ),
             ],
           ),
+          if (data.snacks.isNotEmpty) ...[
+            const SizedBox(height: AppSpacing.sm),
+            Text('Entregar en dulcería: ${data.snacks.join(', ')}', style: theme.textTheme.titleMedium),
+          ],
           const SizedBox(height: AppSpacing.md),
           OutlinedButton.icon(
             onPressed: onScanNext,

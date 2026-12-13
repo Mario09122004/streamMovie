@@ -9,10 +9,30 @@ export interface ReservationSeatItem {
   price: number
 }
 
+export interface SnackEntity {
+  id: number
+  name: string
+  description: string
+  price: number
+}
+
+export interface SnackOrder {
+  snackId: number
+  quantity: number
+}
+
+export interface ReservationSnackItem {
+  name: string
+  quantity: number
+  unitPrice: number
+}
+
 export interface ReservationEntity {
   id: number
   userId: number
-  showtimeId: number
+  /** null en un pedido solo de dulcería. */
+  showtimeId: number | null
+  pickupCinemaName?: string | null
   reservationCode: string
   totalAmount: number
   status: ReservationStatus
@@ -22,6 +42,7 @@ export interface ReservationEntity {
   holderName?: string
   showtime?: ShowtimeEntity
   seats: ReservationSeatItem[]
+  snacks: ReservationSnackItem[]
 }
 
 export interface TicketValidationResultEntity {
@@ -40,6 +61,8 @@ export interface TicketValidationResultEntity {
   date: string
   time: string
   seats: string[]
+  /** Lo que hay que entregar, p. ej. "2 × Refresco grande". */
+  snacks: string[]
 }
 
 export interface AdminStatsEntity {

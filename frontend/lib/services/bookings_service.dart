@@ -3,6 +3,7 @@ import '../core/network/api_client.dart';
 import '../models/movie_model.dart';
 import '../models/reservation_model.dart';
 import '../models/showtime_model.dart';
+import '../models/snack_model.dart';
 
 class BookingsService {
   BookingsService(this._client);
@@ -31,10 +32,37 @@ class BookingsService {
     return ShowtimeModel.fromJson(res['data'] as Map<String, dynamic>);
   }
 
-  Future<ReservationModel> createReservation(int showtimeId, List<int> seatIds) async {
+  Future<List<SnackModel>> getSnacks() async {
+    final res = await _client.get(ApiConstants.snacks) as Map<String, dynamic>;
+    final list = res['data'] as List<dynamic>? ?? [];
+    return list.whereType<Map<String, dynamic>>().map(SnackModel.fromJson).toList();
+  }
+
+  /// Pedido solo de dulcería, para recoger en una sucursal.
+  Future<ReservationModel> createSnackOrder(int cinemaId, Map<int, int> snacks) async {
+    final res = await _client.post(
+      '${ApiConstants.reservations}/snacks',
+      body: {'cinemaId': cinemaId, 'snacks': _snackList(snacks)},
+    ) as Map<String, dynamic>;
+    return ReservationModel.fromJson(res['data'] as Map<String, dynamic>);
+  }
+
+  List<Map<String, int>> _snackList(Map<int, int> snacks) => [
+        for (final entry in snacks.entries) {'snackId': entry.key, 'quantity': entry.value},
+      ];
+
+  Future<ReservationModel> createReservation(
+    int showtimeId,
+    List<int> seatIds, [
+    Map<int, int> snacks = const {},
+  ]) async {
     final res = await _client.post(
       ApiConstants.reservations,
-      body: {'showtimeId': showtimeId, 'seatIds': seatIds},
+      body: {
+        'showtimeId': showtimeId,
+        'seatIds': seatIds,
+        if (snacks.isNotEmpty) 'snacks': _snackList(snacks),
+      },
     ) as Map<String, dynamic>;
     return ReservationModel.fromJson(res['data'] as Map<String, dynamic>);
   }

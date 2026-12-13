@@ -6,11 +6,13 @@ import '../../core/theme/app_theme.dart';
 class BookingStepperHeader extends StatelessWidget {
   const BookingStepperHeader({
     super.key,
-    required this.onBackToShowtimes,
+    required this.onBack,
+    this.backLabel = 'Cambiar horario',
     this.currentStep = 1,
   });
 
-  final VoidCallback onBackToShowtimes;
+  final VoidCallback onBack;
+  final String backLabel;
   final int currentStep;
 
   @override
@@ -30,10 +32,10 @@ class BookingStepperHeader extends StatelessWidget {
         crossAxisAlignment: WrapCrossAlignment.center,
         children: [
           TextButton.icon(
-            onPressed: onBackToShowtimes,
+            onPressed: onBack,
             style: TextButton.styleFrom(foregroundColor: AppColors.textPrimary),
             icon: const Icon(Icons.arrow_back_rounded, size: 18),
-            label: const Text('Cambiar horario'),
+            label: Text(backLabel),
           ),
           Wrap(
             spacing: AppSpacing.sm,
@@ -41,7 +43,9 @@ class BookingStepperHeader extends StatelessWidget {
             children: [
               _stepPill(context, '1. Selección de asientos', active: currentStep == 1),
               const Icon(Icons.chevron_right_rounded, size: 16, color: AppColors.textMuted),
-              _stepPill(context, '2. Confirmación', active: currentStep == 2, style: theme.textTheme.labelSmall),
+              _stepPill(context, '2. Dulcería', active: currentStep == 2),
+              const Icon(Icons.chevron_right_rounded, size: 16, color: AppColors.textMuted),
+              _stepPill(context, '3. Confirmación', active: currentStep == 3, style: theme.textTheme.labelSmall),
             ],
           ),
         ],

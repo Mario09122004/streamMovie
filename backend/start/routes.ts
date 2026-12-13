@@ -147,11 +147,14 @@ router
     router
       .group(() => {
         router.post('/', [ReservationsController, 'store'])
+        router.post('/snacks', [ReservationsController, 'storeSnackOrder'])
         router.get('/me', [ReservationsController, 'myReservations'])
         router.patch('/:id/cancel', [ReservationsController, 'cancel'])
       })
       .prefix('/reservations')
       .use(middleware.auth())
+
+    router.get('/snacks', [ReservationsController, 'snacks']).use(middleware.auth())
 
     /*
     |--------------------------------------------------------------------------

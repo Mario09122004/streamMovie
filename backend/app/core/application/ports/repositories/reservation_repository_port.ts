@@ -1,4 +1,8 @@
-import type { ReservationEntity } from '#core/domain/entities/booking_entity'
+import type {
+  ReservationEntity,
+  SnackEntity,
+  SnackOrder,
+} from '#core/domain/entities/booking_entity'
 
 export type TicketValidationAttempt =
   | { outcome: 'not_found' }
@@ -8,7 +12,18 @@ export type TicketValidationAttempt =
 
 export interface ReservationRepositoryPort {
   findByUserId(userId: number): Promise<ReservationEntity[]>
-  createBooking(userId: number, showtimeId: number, seatIds: number[]): Promise<ReservationEntity>
+  findActiveSnacks(): Promise<SnackEntity[]>
+  createSnackOrder(
+    userId: number,
+    cinemaId: number,
+    snacks: SnackOrder[]
+  ): Promise<ReservationEntity>
+  createBooking(
+    userId: number,
+    showtimeId: number,
+    seatIds: number[],
+    snacks?: SnackOrder[]
+  ): Promise<ReservationEntity>
   cancelBooking(userId: number, reservationId: number): Promise<ReservationEntity | null>
   validateByCode(reservationCode: string, adminUserId: number): Promise<TicketValidationAttempt>
 }
