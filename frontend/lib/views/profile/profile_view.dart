@@ -14,6 +14,7 @@ import '../../core/app_scope.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_theme.dart';
 import '../movies/movie_detail_view.dart';
+import '../memberships/my_membership_view.dart';
 import '../plans/my_plans_view.dart';
 import '../plans/plan_view.dart';
 import '../reservations/my_reservations_view.dart';
@@ -236,6 +237,17 @@ class _ProfileViewState extends State<ProfileView> {
             title: const Text('Abrir plan con código'),
             trailing: const Icon(Icons.chevron_right),
             onTap: _openPlan,
+          ),
+        ),
+        Card(
+          child: ListTile(
+            leading: const Icon(Icons.card_membership, color: AppColors.primary),
+            title: const Text('Mi membresía'),
+            subtitle: const Text('Consulta y gestiona tu suscripción actual.'),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () => Navigator.of(context).push(
+              MaterialPageRoute<void>(builder: (_) => const MyMembershipView()),
+            ),
           ),
         ),
       ],

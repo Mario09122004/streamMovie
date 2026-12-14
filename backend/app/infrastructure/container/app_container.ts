@@ -4,6 +4,7 @@ import { LucidShowtimeRepository } from '#infrastructure/database/lucid/reposito
 import { LucidReservationRepository } from '#infrastructure/database/lucid/repositories/lucid_reservation_repository'
 import { LucidEventRepository } from '#infrastructure/database/lucid/repositories/lucid_event_repository'
 import { LucidSocialRepository } from '#infrastructure/database/lucid/repositories/lucid_social_repository'
+import { LucidMembershipRepository } from '#infrastructure/database/lucid/repositories/lucid_membership_repository'
 import { AdonisPasswordHasher } from '#infrastructure/security/adonis_password_hasher'
 import { AdonisTokenIssuer } from '#infrastructure/security/adonis_token_issuer'
 import { TmdbCatalogAdapter } from '#infrastructure/external/tmdb/tmdb_catalog_adapter'
@@ -80,6 +81,13 @@ import {
   ListMyPlansUseCase,
   VotePlanUseCase,
 } from '#core/application/use_cases/plans_use_cases'
+import {
+  ListMembershipsUseCase,
+  ListMyMembershipsUseCase,
+  SubscribeToMembershipUseCase,
+  CancelMyMembershipUseCase,
+  ExtendMembershipUseCase,
+} from '#core/application/use_cases/membership_use_cases'
 
 export class AppContainer {
   private readonly userRepo = new LucidUserRepository()
@@ -89,6 +97,7 @@ export class AppContainer {
   private readonly eventRepo = new LucidEventRepository()
   private readonly socialRepo = new LucidSocialRepository()
   private readonly planRepo = new LucidPlanRepository()
+  private readonly membershipRepo = new LucidMembershipRepository()
   private readonly hasher = new AdonisPasswordHasher()
   private readonly tokenIssuer = new AdonisTokenIssuer()
   private readonly catalogAdapter = new ResilientCatalogAdapter(
@@ -112,8 +121,14 @@ export class AppContainer {
     this.userRepo,
     this.socialRepo
   )
-  readonly createReservation = new CreateReservationUseCase(this.reservationRepo)
-  readonly createSnackOrder = new CreateSnackOrderUseCase(this.reservationRepo)
+  readonly createReservation = new CreateReservationUseCase(
+    this.reservationRepo,
+    this.membershipRepo
+  )
+  readonly createSnackOrder = new CreateSnackOrderUseCase(
+    this.reservationRepo,
+    this.membershipRepo
+  )
   readonly listSnacks = new ListSnacksUseCase(this.reservationRepo)
   readonly listMyReservations = new ListMyReservationsUseCase(this.reservationRepo)
   readonly cancelReservation = new CancelReservationUseCase(this.reservationRepo)
@@ -157,6 +172,13 @@ export class AppContainer {
   readonly createPlan = new CreatePlanUseCase(this.planRepo)
   readonly getPlan = new GetPlanUseCase(this.planRepo)
   readonly votePlan = new VotePlanUseCase(this.planRepo, this.socialRepo)
+  readonly listMemberships = new ListMembershipsUseCase(this.membershipRepo)
+  readonly listMyMemberships = new ListMyMembershipsUseCase(this.membershipRepo)
+  readonly subscribeToMembership = new SubscribeToMembershipUseCase(
+    this.membershipRepo
+  )
+  readonly cancelMyMembership = new CancelMyMembershipUseCase(this.membershipRepo)
+  readonly extendMembership = new ExtendMembershipUseCase(this.membershipRepo)
 
   readonly bootstrapService = new AutoBootstrapService(
     this.userRepo,

@@ -44,6 +44,13 @@ class ApiConstants {
   static const String notificationsReadAll = '/notifications/read-all';
   static const String notificationReminders = '/notifications/reminders';
 
+  // Memberships Endpoints
+  static const String memberships = '/memberships';
+  static const String membershipsMe = '/memberships/me';
+  static const String membershipsSubscribe = '/memberships/subscribe';
+  static const String membershipsExtend = '/memberships/extend';
+  static const String membershipsMeCancel = '/memberships/me/cancel';
+
   // Admin Endpoints
   static const String adminStats = '/admin/stats';
   static const String adminTmdbSearch = '/admin/tmdb/search';

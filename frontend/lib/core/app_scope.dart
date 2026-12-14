@@ -5,6 +5,7 @@ import '../controllers/auth_controller.dart';
 import '../controllers/booking_controller.dart';
 import '../controllers/events_controller.dart';
 import '../controllers/favorites_controller.dart';
+import '../controllers/membership_controller.dart';
 import '../controllers/movie_detail_controller.dart';
 import '../controllers/movies_controller.dart';
 import '../controllers/navigation_controller.dart';
@@ -14,6 +15,7 @@ import '../services/admin_service.dart';
 import '../services/auth_service.dart';
 import '../services/bookings_service.dart';
 import '../services/events_service.dart';
+import '../services/membership_service.dart';
 import '../services/movies_service.dart';
 import '../services/plans_service.dart';
 import 'network/api_client.dart';
@@ -27,6 +29,7 @@ class AppDependencies {
     bookingsService = BookingsService(apiClient);
     adminService = AdminService(apiClient);
     plansService = PlansService(apiClient);
+    membershipService = MembershipService(apiClient);
 
     authController = AuthController(authService, moviesService);
     moviesController = MoviesController(moviesService);
@@ -40,6 +43,7 @@ class AppDependencies {
     profileController = ProfileController(bookingsService);
     notificationsController = NotificationsController(bookingsService);
     adminController = AdminController(adminService, moviesService);
+    membershipController = MembershipController(membershipService);
     navigationController = NavigationController();
     apiClient.onSessionExpired = authController.expireSession;
   }
@@ -51,6 +55,7 @@ class AppDependencies {
   late final BookingsService bookingsService;
   late final AdminService adminService;
   late final PlansService plansService;
+  late final MembershipService membershipService;
 
   late final AuthController authController;
   late MoviesController moviesController;
@@ -60,6 +65,7 @@ class AppDependencies {
   late ProfileController profileController;
   late final NotificationsController notificationsController;
   late AdminController adminController;
+  late final MembershipController membershipController;
   late final NavigationController navigationController;
 
   /// Controladores con datos del usuario: se recrean al cerrar sesión.
@@ -79,14 +85,13 @@ class AppDependencies {
     int index, {
     bool focusSearch = false,
   }) {
-    final safeIndex = (!authController.isAdmin && index == 6) ? 0 : index;
-    navigationController.selectTab(safeIndex, focusSearch: focusSearch);
+    navigationController.selectTab(index, focusSearch: focusSearch);
     Navigator.of(context).popUntil((route) => route.isFirst);
-    if (safeIndex == 4) {
+    if (index == 4) {
       profileController.loadProfileData();
       notificationsController.loadNotifications();
       favoritesController.loadFavorites();
-    } else if (safeIndex == 3) {
+    } else if (index == 3) {
       moviesController.fetchRecommendations();
     }
   }
@@ -100,6 +105,7 @@ class AppDependencies {
     profileController.dispose();
     notificationsController.dispose();
     adminController.dispose();
+    membershipController.dispose();
     navigationController.dispose();
   }
 }

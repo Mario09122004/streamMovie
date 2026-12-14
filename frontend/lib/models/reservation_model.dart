@@ -6,6 +6,8 @@ class ReservationModel {
     required this.id,
     required this.reservationCode,
     required this.totalAmount,
+    required this.discountPercentage,
+    required this.discountAmount,
     required this.status,
     required this.movieTitle,
     required this.cinemaName,
@@ -25,6 +27,8 @@ class ReservationModel {
   final int id;
   final String reservationCode;
   final double totalAmount;
+  final double discountPercentage;
+  final double discountAmount;
   final String status;
   final String movieTitle;
   final String cinemaName;
@@ -53,6 +57,17 @@ class ReservationModel {
     if (isCancelled) return 'CANCELADA';
     return 'CONFIRMADA';
   }
+
+  /// Total antes del descuento de membresía.
+  double get subtotal => totalAmount + discountAmount;
+
+  /// Etiqueta del descuento aplicado, p. ej. "-$20.00 MXN (10 %)".
+  String get discountLabel {
+    if (discountAmount <= 0) return '';
+    return '-\$${discountAmount.toStringAsFixed(2)} MXN (${discountPercentage.toStringAsFixed(0)} %)';
+  }
+
+  bool get hasDiscount => discountAmount > 0;
 
   static String _formatDateLabel(DateTime? dt, String? rawDate) {
     if (dt != null && dt.year > 1970) {
@@ -109,6 +124,8 @@ class ReservationModel {
       id: parseInt(json['id']),
       reservationCode: (json['reservationCode'] ?? '').toString(),
       totalAmount: parseDouble(json['totalAmount']),
+      discountPercentage: parseDouble(json['discountPercentage']),
+      discountAmount: parseDouble(json['discountAmount']),
       status: (json['status'] ?? 'confirmed').toString(),
       isSnackOnly: snackOnly,
       movieTitle: (snackOnly ? 'Pedido de dulcería' : json['movieTitle'] ?? showtimeMap?['movieTitle'] ?? movieMap?['title'] ?? 'Función de Cine').toString(),

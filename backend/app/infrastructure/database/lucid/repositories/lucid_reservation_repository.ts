@@ -76,7 +76,8 @@ export class LucidReservationRepository implements ReservationRepositoryPort {
     userId: number,
     showtimeId: number,
     seatIds: number[],
-    snacks: SnackOrder[] = []
+    snacks: SnackOrder[] = [],
+    discountPercentage: number | null = null
   ): Promise<ReservationEntity> {
     try {
       const created = await db.transaction(async (trx) => {
@@ -115,13 +116,20 @@ export class LucidReservationRepository implements ReservationRepositoryPort {
         const lines = await priceSnacks(snacks, trx)
         const snacksTotal = totalOf(lines)
 
+        const subtotal = Number((showtime.price * seats.length + snacksTotal).toFixed(2))
+        const discountPct = Number(discountPercentage ?? 0)
+        const discountAmount = Number((subtotal * (discountPct / 100)).toFixed(2))
+        const totalAmount = Number((subtotal - discountAmount).toFixed(2))
+
         const code = newCode()
         const reservation = await Reservation.create(
           {
             userId,
             showtimeId: showtime.id,
             reservationCode: code,
-            totalAmount: Number((showtime.price * seats.length + snacksTotal).toFixed(2)),
+            totalAmount,
+            discountPercentage: discountPct,
+            discountAmount,
             status: 'confirmed',
           },
           { client: trx }
@@ -174,13 +182,18 @@ export class LucidReservationRepository implements ReservationRepositoryPort {
   async createSnackOrder(
     userId: number,
     cinemaId: number,
-    snacks: SnackOrder[]
+    snacks: SnackOrder[],
+    discountPercentage: number | null = null
   ): Promise<ReservationEntity> {
     const created = await db.transaction(async (trx) => {
       const cinema = await Cinema.query({ client: trx }).where('id', cinemaId).first()
       if (!cinema) throw new ResourceNotFoundError('Sucursal no encontrada.')
 
       const lines = await priceSnacks(snacks, trx)
+      const subtotal = Number(totalOf(lines).toFixed(2))
+      const discountPct = Number(discountPercentage ?? 0)
+      const discountAmount = Number((subtotal * (discountPct / 100)).toFixed(2))
+      const totalAmount = Number((subtotal - discountAmount).toFixed(2))
       const code = newCode()
       const reservation = await Reservation.create(
         {
@@ -188,7 +201,9 @@ export class LucidReservationRepository implements ReservationRepositoryPort {
           cinemaId,
           showtimeId: null,
           reservationCode: code,
-          totalAmount: Number(totalOf(lines).toFixed(2)),
+          totalAmount,
+          discountPercentage: discountPct,
+          discountAmount,
           status: 'confirmed',
         },
         { client: trx }
