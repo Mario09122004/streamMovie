@@ -55,7 +55,7 @@ Todos los colores, tipografías y espaciados están centralizados en `frontend/l
 |---|---|
 | **Frontend Cliente** | **Flutter** (SDK Dart `^3.13.5`), patrón `ChangeNotifier` + `AppScope` (`InheritedWidget`), `http ^1.6.0`, `shared_preferences ^2.5.6`, `qr_flutter ^4.1.0`, `mobile_scanner ^7.5.0`, `url_launcher ^6.3.3`, `pointer_interceptor ^0.10.1+3`, `web ^1.1.2` |
 | **Backend API** | **AdonisJS 6** (`@adonisjs/core ^6.18.0`), **TypeScript** `~5.8`, **Lucid ORM** (`@adonisjs/lucid ^21.6.1`), **VineJS** (`@vinejs/vine ^3.0.1`), **Access Tokens Bearer** (`@adonisjs/auth ^9.4.0`), `@adonisjs/cors ^2.2.1`, `luxon` |
-| **Base de Datos** | **MySQL 8.4** (`utf8mb4_unicode_ci`) con **15 tablas** y **19 migraciones incrementales** |
+| **Base de Datos** | **MySQL 8.4** (`utf8mb4_unicode_ci`) con **17 tablas** y **26 migraciones incrementales** |
 | **Infraestructura** | **Docker & Docker Compose** (`compose.yml` para la instancia MySQL `8.4` `cinehub_mysql`) |
 | **Proveedores Externos** | **TMDB API v3** (`es-MX`, opcional) encapsulada tras `ResilientCatalogAdapter` + catálogo interno de respaldo (`FallbackCatalogAdapter`, 26 películas pre-establecidas) |
 
@@ -68,13 +68,13 @@ Todos los colores, tipografías y espaciados están centralizados en `frontend/l
 El servidor API sigue estrictamente la **Arquitectura Hexagonal (Puertos y Adaptadores)** dividida en tres anillos concéntricos con flujo de dependencias hacia el núcleo:
 
 1. **Núcleo de Dominio (`app/core/domain/`):**
-   - `entities/`: Entidades de negocio puras (`user_entity.ts`, `movie_entity.ts`, `cinema_entity.ts`, `booking_entity.ts`, `social_entity.ts`) libres de dependencias ORM o HTTP.
+   - `entities/`: Entidades de negocio puras (`user_entity.ts`, `movie_entity.ts`, `cinema_entity.ts`, `booking_entity.ts`, `social_entity.ts`, `membership_entity.ts`) libres de dependencias ORM o HTTP.
    - `errors/`: Errores semánticos de dominio (`DomainError`, `ConflictError` `409`, `ResourceNotFoundError` `404`, `SeatAlreadyReservedError` `409`, `UnauthorizedActionError` `401/403`) capturados de forma centralizada por `app/exceptions/handler.ts`.
 2. **Núcleo de Aplicación (`app/core/application/`):**
-   - `ports/repositories/` y `ports/services/`: Interfaces TypeScript (`MovieRepositoryPort`, `ReservationRepositoryPort`, `SocialRepositoryPort`, `EventRepositoryPort`, `ShowtimeRepositoryPort`, `UserRepositoryPort`, `MovieCatalogProviderPort`, `PasswordHasherPort`, `TokenIssuerPort`).
-   - `use_cases/` y `services/`: Casos de uso independientes (`RegisterUserUseCase`, `ListMoviesUseCase`, `GetMovieDetailsUseCase`, `ListRecommendationsUseCase`, `CreateReservationUseCase`, `ValidateTicketUseCase`, `NotificationsUseCases`, `EventsUseCases`, `ManageAdminCatalogUseCase`, `ImportTmdbMovieUseCase`) y motor de búsqueda difusa (`fuzzy_movie_search.ts`).
+   - `ports/repositories/` y `ports/services/`: Interfaces TypeScript (`MovieRepositoryPort`, `ReservationRepositoryPort`, `SocialRepositoryPort`, `EventRepositoryPort`, `ShowtimeRepositoryPort`, `UserRepositoryPort`, `MovieCatalogProviderPort`, `MembershipRepositoryPort`, `PasswordHasherPort`, `TokenIssuerPort`).
+   - `use_cases/` y `services/`: Casos de uso independientes (`RegisterUserUseCase`, `ListMoviesUseCase`, `GetMovieDetailsUseCase`, `ListRecommendationsUseCase`, `CreateReservationUseCase`, `ValidateTicketUseCase`, `NotificationsUseCases`, `EventsUseCases`, `ManageAdminCatalogUseCase`, `ImportTmdbMovieUseCase`, `SubscribeToMembershipUseCase`, `ExtendMembershipUseCase`, `ListMembershipsUseCase`, `ListMyMembershipsUseCase`, `CancelMyMembershipUseCase`) y motor de búsqueda difusa (`fuzzy_movie_search.ts`).
 3. **Capa de Infraestructura (`app/infrastructure/`):**
-   - `http/`: Controladores delgados, validadores **VineJS** (`auth_validator.ts`, `booking_validator.ts`, `event_validator.ts`, `movie_validator.ts`, `notification_validator.ts`, `user_validator.ts`, `validate_ticket_validator.ts`) y middlewares (`auth_middleware.ts`, `admin_middleware.ts`, `force_json_response_middleware.ts`).
+   - `http/`: Controladores delgados, validadores **VineJS** (`auth_validator.ts`, `booking_validator.ts`, `event_validator.ts`, `movie_validator.ts`, `notification_validator.ts`, `user_validator.ts`, `validate_ticket_validator.ts`, `membership_validator.ts`) y middlewares (`auth_middleware.ts`, `admin_middleware.ts`, `force_json_response_middleware.ts`).
    - `database/lucid/`: Modelos Lucid ORM, mapeadores y repositorios concretos con transacciones ACID (`db.transaction()`).
    - `external/tmdb/`: `TmdbCatalogAdapter`, `FallbackCatalogAdapter` y `ResilientCatalogAdapter`.
    - `security/`, `container/` y `bootstrap/`: `AdonisPasswordHasher` (`scrypt`), `AdonisTokenIssuer`, `AppContainer` (inyección de dependencias) y `AutoBootstrapService` + `OperationsSeeder`.
@@ -83,8 +83,8 @@ El servidor API sigue estrictamente la **Arquitectura Hexagonal (Puertos y Adapt
 
 1. **`core/theme/` y `core/network/`:** Configuración visual (`AppTheme`), constantes REST (`ApiConstants`) y cliente HTTP centralizado (`ApiClient` con manejo automático de token Bearer y parseo de errores).
 2. **`models/`:** Modelos inmutables con constructores `fromJson` defensivos y helpers de presentación (`MovieModel`, `ReservationModel`, `NotificationModel`, `EventModel`, `ShowtimeModel`, `SeatModel`, `UserModel`, `TicketValidationResult`).
-3. **`services/`:** Capa única autorizada para realizar peticiones HTTP a través de `ApiClient` (`AuthService`, `MoviesService`, `BookingsService`, `EventsService`, `AdminService`).
-4. **`controllers/`:** Clases `ChangeNotifier` registradas mediante `AppScope` (`AuthController`, `MoviesController`, `BookingController`, `NotificationsController`, `FavoritesController`, `EventsController`, `MovieDetailController`, `ProfileController`, `AdminController`, `NavigationController`). Contienen toda la lógica de estado, debouncing, validación de formularios y actualización optimista.
+3. **`services/`:** Capa única autorizada para realizar peticiones HTTP a través de `ApiClient` (`AuthService`, `MoviesService`, `BookingsService`, `EventsService`, `AdminService`, `MembershipService`).
+4. **`controllers/`:** Clases `ChangeNotifier` registradas mediante `AppScope` (`AuthController`, `MoviesController`, `BookingController`, `NotificationsController`, `FavoritesController`, `EventsController`, `MovieDetailController`, `ProfileController`, `AdminController`, `NavigationController`, `MembershipController`). Contienen toda la lógica de estado, debouncing, validación de formularios y actualización optimista.
 5. **`views/` y `components/`:** Widgets declarativos puros sin llamadas HTTP ni lógica de negocio; consumen únicamente controladores y tokens de `core/theme/`.
 
 ### 2.3 Diagrama 1 — Arquitectura General del Sistema
@@ -196,7 +196,7 @@ sequenceDiagram
 
 ## 3. Diseño y Diccionario de Base de Datos
 
-El esquema `movies_app` se construye mediante **19 migraciones incrementales** en `backend/database/migrations/` y opera sobre **15 tablas relacionales**.
+El esquema `movies_app` se construye mediante **26 migraciones incrementales** en `backend/database/migrations/` y opera sobre **17 tablas relacionales**.
 
 ### 3.1 Diagrama 3 — Modelo Entidad-Relación (ER)
 
@@ -223,6 +223,9 @@ erDiagram
     seats ||--o{ reservation_seats : "asigna"
     users ||--o{ notifications : "recibe"
     movies ||--o{ notifications : "relaciona"
+    users ||--o{ memberships : "tiene"
+    memberships ||--o{ user_memberships : "genera"
+    users ||--o{ user_memberships : "adquiere"
 
     users {
         int id PK
@@ -359,6 +362,29 @@ erDiagram
         boolean is_read
         timestamp scheduled_for
         boolean is_delivered
+    }
+    memberships {
+        int id PK
+        string name UK
+        text description
+        decimal price
+        int duration_months
+        decimal discount_percentage
+        json benefits
+        boolean is_active
+        timestamp created_at
+        timestamp updated_at
+    }
+    user_memberships {
+        int id PK
+        int user_id FK
+        int membership_id FK
+        datetime starts_at
+        datetime expires_at
+        enum status "active | expired | cancelled"
+        boolean auto_renew
+        timestamp created_at
+        timestamp updated_at
     }
 ```
 
@@ -561,6 +587,33 @@ erDiagram
 | `created_at` | `TIMESTAMP` | `NOT NULL` | Fecha de creación / activación |
 | `updated_at` | `TIMESTAMP` | `NULL` | Fecha de actualización |
 
+#### Tabla `memberships`
+| Campo | Tipo de dato | Restricciones | Descripción funcional |
+|---|---|---|---|
+| `id` | `INT UNSIGNED AUTO_INCREMENT` | `PK`, `NOT NULL` | Identificador del plan de membresía |
+| `name` | `VARCHAR(80)` | `UNIQUE`, `NOT NULL` | Nombre del plan (`CineHUB Plata`, `CineHUB Oro`, `CineHUB Diamante`) |
+| `description` | `TEXT` | `NOT NULL` | Descripción del plan y sus beneficios |
+| `price` | `DECIMAL(8,2)` | `NOT NULL` | Precio de suscripción en MXN |
+| `duration_months` | `INT` | `NOT NULL`, `DEFAULT 1` | Vigencia del plan en meses |
+| `discount_percentage` | `DECIMAL(5,2)` | `NOT NULL`, `DEFAULT 0` | Descuento aplicado en boletos y dulcería |
+| `benefits` | `JSON` | `NOT NULL` | Lista de beneficios del plan (ej. `descuento_boletos`, `descuento_dulceria`, `prelacion_estrenos`) |
+| `is_active` | `BOOLEAN` | `NOT NULL`, `DEFAULT true` | Plan disponible para suscripción |
+| `created_at` | `TIMESTAMP` | `NOT NULL` | Fecha de alta |
+| `updated_at` | `TIMESTAMP` | `NULL` | Última actualización |
+
+#### Tabla `user_memberships`
+| Campo | Tipo de dato | Restricciones | Descripción funcional |
+|---|---|---|---|
+| `id` | `INT UNSIGNED AUTO_INCREMENT` | `PK`, `NOT NULL` | Identificador de la suscripción del usuario |
+| `user_id` | `INT UNSIGNED` | `FK -> users.id (CASCADE)`, `NOT NULL` | Cliente propietario de la membresía |
+| `membership_id` | `INT UNSIGNED` | `FK -> memberships.id`, `NOT NULL` | Plan de membresía contratado |
+| `starts_at` | `DATETIME` | `NOT NULL` | Fecha y hora de inicio de vigencia |
+| `expires_at` | `DATETIME` | `NOT NULL` | Fecha y hora de expiración |
+| `status` | `ENUM('active', 'expired', 'cancelled')` | `NOT NULL`, `DEFAULT 'active'` | Estado de la suscripción |
+| `auto_renew` | `BOOLEAN` | `NOT NULL`, `DEFAULT false` | Renovación automática al expirar |
+| `created_at` | `TIMESTAMP` | `NOT NULL` | Fecha de creación |
+| `updated_at` | `TIMESTAMP` | `NULL` | Última actualización |
+
 ### 3.3 Datos Iniciales Sembrados por `AutoBootstrapService`
 
 Al iniciar AdonisJS (`backend/providers/app_provider.ts` → `AutoBootstrapService.run()`), el sistema verifica si la base cuenta con menos de `25` películas y ejecuta una sincronización incremental no destructiva:
@@ -569,6 +622,7 @@ Al iniciar AdonisJS (`backend/providers/app_provider.ts` → `AutoBootstrapServi
 - **Catálogo cinematográfico:** Descarga páginas 1 y 2 en `es-MX` desde TMDB (`now_playing`, `upcoming` y `popular`) hasta reunir **~28 películas** únicas (o **26 registros pre-establecidos** desde `FallbackCatalogAdapter` si `TMDB_API_KEY` está vacío), preservando usuarios, boletos, reseñas y favoritos previos.
 - **Sucursales, salas y butacas (`OperationsSeeder`):** Crea `CineHUB Paseo Durango` (Salas Tradicional, VIP, IMAX), `CineHUB Centro Histórico` (Salas Clásica, 3D) y `CineHUB Galerías Norte` (Salas Tradicional, VIP Lounge), generando automáticamente **48 asientos** (`A1`–`F8`) por sala.
 - **Funciones, eventos y actividad social:** Genera funciones repartidas entre **Hoy y Mañana** (`2D`, `3D`, `IMAX`, `VIP`) para toda película en cartelera activa, **4 categorías de eventos** (`festival`, `premiere`, `marathon`, `special`), una reseña inicial y notificaciones de bienvenida.
+- **Catálogo de membresías:** Siembra los planes `CineHUB Plata` ($99 MXN, 10 %), `CineHUB Oro` ($149 MXN, 15 %) y `CineHUB Diamante` ($199 MXN, 20 %), todos con vigencia de 1 mes y descuento aplicado automáticamente en boletos y dulcería.
 
 ---
 
@@ -659,6 +713,24 @@ Todos los endpoints bajo `/api/v1/admin` requieren `Bearer Token` + rol `admin` 
 | `POST` | `/api/v1/admin/rooms` | `Bearer + admin` | `{ cinemaId, name, roomType, totalRows?, seatsPerRow? }` | `201 Created` sala + 48 asientos autogenerados |
 | `POST` | `/api/v1/admin/showtimes` | `Bearer + admin` | `{ movieId, roomId, startsAt, language, format, price }` | `201 Created`, `422` |
 | `POST` | `/api/v1/admin/tickets/validate` | `Bearer + admin` | `{ reservationCode (4..64) }` | `200 OK` primer ingreso (`validated`); `404` inexistente; `409` cancelado o ya usado |
+
+### 4.8 Membresías (`/api/v1/memberships`)
+
+Todos los endpoints de esta sección requieren `Bearer Token` (`401` sin sesión).
+
+| Método | Endpoint (`/api/v1/...`) | Parámetros o Body (Validación VineJS) | Respuesta / Códigos HTTP |
+|---|---|---|---|
+| `GET` | `/api/v1/memberships` | Ninguno | `200 OK` (`{ data: MembershipEntity[] }`) — catálogo de planes activos (Plata, Oro, Diamante) |
+| `GET` | `/api/v1/memberships/me` | Encabezado `Authorization` | `200 OK` (`{ data: UserMembershipEntity[] }`) — membresías del usuario logueado |
+| `POST` | `/api/v1/memberships/subscribe` | `{ membershipId (>0) }` | `201 Created` membresía activada (`startsAt` = ahora, `expiresAt` = ahora + duración); `409 Conflict` si ya tiene una activa; `422` validación |
+| `POST` | `/api/v1/memberships/extend` | `{ membershipId (>0) }` | `200 OK` membresía ampliada al plan seleccionado (cancela la activa y crea una nueva); `404` si no hay membresía activa; `422` validación |
+| `PATCH` | `/api/v1/memberships/me/cancel` | Encabezado `Authorization` | `200 OK` membresía cancelada; `404` si no hay activa; `422` |
+
+**Reglas de negocio:**
+- Un usuario solo puede tener una membresía activa a la vez; al suscribirse o ampliar se exige pago simulado previo desde la app (sin guardar datos de tarjeta).
+- Al ampliar (`extend`) se cancela la membresía vigente y se crea la nueva con el plan elegido, partiendo desde el momento de la ampliación.
+- No se permite suscribirse ni ampliar al mismo plan que ya se tiene activo; la app bloquea el botón con el aviso "Ya tienes este plan".
+- Mientras la membresía esté activa, su `discount_percentage` se aplica automáticamente al total de boletos y dulcería.
 
 ---
 
@@ -1242,6 +1314,106 @@ curl -s -X PATCH http://localhost:3333/api/v1/notifications/28/read \
 
 ---
 
+### Flujo 10: Membresías — Suscripción, Ampliación y Cancelación (`/api/v1/memberships`)
+
+#### 10.1 Suscripción a un plan (`POST /api/v1/memberships/subscribe`)
+- **Endpoint y Descripción:** Suscribe al usuario logueado al plan `CineHUB Oro` (`membershipId: 2`). Se requiere pago simulado previo desde la app.
+- **Comando `curl`:**
+```bash
+curl -s -X POST http://localhost:3333/api/v1/memberships/subscribe \
+  -H "Authorization: Bearer <TOKEN_JWT>" \
+  -H "Content-Type: application/json" \
+  -d '{"membershipId":2}'
+```
+- **Request Body (JSON):**
+```json
+{
+  "membershipId": 2
+}
+```
+- **Status HTTP:** `201 Created`
+- **Response Body (JSON):**
+```json
+{
+  "message": "Membresía activada correctamente.",
+  "data": {
+    "id": 5,
+    "userId": 2,
+    "membershipId": 2,
+    "membership": {
+      "id": 2,
+      "name": "CineHUB Oro",
+      "description": "Descuento del 15 % en boletos, dulcería 2×1 en estrenos.",
+      "price": 149,
+      "durationMonths": 1,
+      "discountPercentage": 15,
+      "benefits": ["descuento_boletos", "descuento_dulceria", "prelacion_estrenos"],
+      "isActive": true
+    },
+    "startsAt": "2026-12-13T10:00:00.000Z",
+    "expiresAt": "2027-01-13T10:00:00.000Z",
+    "status": "active",
+    "autoRenew": false
+  }
+}
+```
+
+#### 10.2 Bloqueo ante segunda suscripción (`POST /api/v1/memberships/subscribe`)
+- **Endpoint y Descripción:** Al tener una membresía activa, cualquier nuevo intento de `subscribe` devuelve `409 Conflict`.
+- **Status HTTP:** `409 Conflict`
+- **Response Body (JSON):**
+```json
+{
+  "code": "MEMBERSHIP_ALREADY_ACTIVE",
+  "message": "Ya tienes una membresía activa."
+}
+```
+
+#### 10.3 Ampliación a otro plan (`POST /api/v1/memberships/extend`)
+- **Endpoint y Descripción:** Cambia la membresía activa al plan `CineHUB Diamante` (`membershipId: 3`); cancela la vigente y crea la nueva con vencimiento desde hoy.
+- **Comando `curl`:**
+```bash
+curl -s -X POST http://localhost:3333/api/v1/memberships/extend \
+  -H "Authorization: Bearer <TOKEN_JWT>" \
+  -H "Content-Type: application/json" \
+  -d '{"membershipId":3}'
+```
+- **Status HTTP:** `200 OK`
+- **Response Body (JSON):**
+```json
+{
+  "message": "Membresía ampliada correctamente.",
+  "data": {
+    "id": 6,
+    "userId": 2,
+    "membershipId": 3,
+    "membership": {
+      "id": 3,
+      "name": "CineHUB Diamante",
+      "discountPercentage": 20
+    },
+    "status": "active"
+  }
+}
+```
+
+#### 10.4 Cancelación de la membresía (`PATCH /api/v1/memberships/me/cancel`)
+- **Endpoint y Descripción:** Cancela la membresía activa del usuario logueado.
+- **Comando `curl`:**
+```bash
+curl -s -X PATCH http://localhost:3333/api/v1/memberships/me/cancel \
+  -H "Authorization: Bearer <TOKEN_JWT>"
+```
+- **Status HTTP:** `200 OK`
+- **Response Body (JSON):**
+```json
+{
+  "message": "Membresía cancelada."
+}
+```
+
+---
+
 ## 6. Resultados de Pruebas Funcionales del Módulo PLUS (`GET /api/v1/recommendations`)
 
 El caso de uso `ListRecommendationsUseCase` (`backend/app/core/application/use_cases/get_movie_details_use_case.ts`) calcula el Top 5 combinando pesos por **favoritos (`+3.0`)**, **reseñas positivas ≥ 4★ (`+2.0`)**, **géneros preferidos (`+2.5`)** y **calificación TMDB (`× 0.6`)**, excluyendo de los resultados las películas ya marcadas como favoritas. Si la cuenta no tiene historial ni géneros seleccionados, activa `coldStartFallback`.
@@ -1341,7 +1513,7 @@ curl -s http://localhost:3333/api/v1/recommendations \
 
 ## 7. Guía de Instalación, Matriz de Requisitos y Manual de Usuario / Administrador
 
-### 7.1 Matriz de Cumplimiento de los 20 Requisitos
+### 7.1 Matriz de Cumplimiento de los 21 Requisitos
 
 | # | Requisito | Implementación en CineHUB | Módulo en Flutter (`frontend/`) | Endpoint / Servicio AdonisJS (`backend/`) |
 |---|---|---|---|---|
@@ -1365,6 +1537,7 @@ curl -s http://localhost:3333/api/v1/recommendations \
 | **18** | Sembrado automático e integración TMDB resiliente | Al arrancar con `< 25` películas carga ~28 de TMDB (2 páginas) o 26 de respaldo local, más funciones hoy/mañana y cuentas demo | `AuthController` (muro fallback), `MoviesController` | `AutoBootstrapService`, `OperationsSeeder`, `ResilientCatalogAdapter` |
 | **19** | Control de versiones estructurado en Git/GitHub | Ramas organizadas (`main`, `dv`) y commits atómicos siguiendo Conventional Commits | Repositorio completo versionado | `.gitignore`, `README.md`, `DOCUMENTACION_CINEHUB.md` |
 | **20** | Despliegue reproducible, pruebas y documentación técnica | `compose.yml` MySQL 8.4, `.env.example`, `npm run typecheck`, `flutter analyze`, `flutter test` y pruebas E2E API | `test/widget_test.dart`, `web/manifest.json` | `compose.yml`, `README.md`, `documentation/*`, `DOCUMENTACION_CINEHUB.md` |
+| **21** | Membresías (Plata / Oro / Diamante) con descuento automático | Catálogo de planes, suscripción, ampliación y cancelación desde **Mi Perfil → Mi membresía**; descuento aplicado en boletos y dulcería mientras esté activa | `MembershipsView`, `MyMembershipView`, `MembershipController`, `MembershipService`, `PaymentDialog` | `GET/POST/PATCH /api/v1/memberships*`, `SubscribeToMembershipUseCase`, `ExtendMembershipUseCase`, `CancelMyMembershipUseCase`, tablas `memberships` y `user_memberships` |
 
 ---
 
@@ -1452,6 +1625,22 @@ curl -s http://localhost:3333/api/v1/recommendations \
 **`[PEGAR AQUÍ CAPTURA DE PANTALLA: Pantalla Mis Boletos mostrando el Pase Digital de Cine con código QR real]`**
 
 **`[PEGAR AQUÍ CAPTURA DE PANTALLA: Desplegable de la campana de notificaciones en el Header mostrando alertas leídas y no leídas]`**
+
+#### Paso 6: Membresías (Plata, Oro y Diamante)
+1. Desde **Mi Perfil**, pulsa **"Mi membresía"** para ver tu suscripción actual: plan, descuento, fecha de inicio y fecha de expiración.
+2. Si no tienes una membresía activa, pulsa **"Ver planes de membresía"** para abrir el catálogo:
+   - **CineHUB Plata** — $99 MXN, 1 mes, **10 %** de descuento en boletos y dulcería.
+   - **CineHUB Oro** — $149 MXN, 1 mes, **15 %** de descuento en boletos y dulcería 2×1 en estrenos.
+   - **CineHUB Diamante** — $199 MXN, 1 mes, **20 %** de descuento, dulcería gratis los martes y prelación en estrenos.
+3. Al elegir un plan se muestra el **pago simulado** (misma experiencia que al reservar asientos): se muestra el total, no se pide ni guarda ningún dato de tarjeta y el servidor no verifica pagos. Al aceptar, la membresía queda activa y su descuento se aplica automáticamente en cada reservación y pedido de dulcería.
+4. Si ya tienes una membresía activa:
+   - **"Cancelar membresía"** desactiva la suscripción.
+   - **"Ampliar"** abre el catálogo para cambiar a otro plan. El botón del plan que ya tienes aparece como **"Ya tienes este plan"** y está bloqueado para evitar duplicar la misma suscripción.
+5. Al ampliar, la membresía vigente se cancela y la nueva comienza inmediatamente con su propia fecha de expiración.
+
+**`[PEGAR AQUÍ CAPTURA DE PANTALLA: Pantalla Mi membresía con plan activo, botones Cancelar y Ampliar]`**
+
+**`[PEGAR AQUÍ CAPTURA DE PANTALLA: Catálogo de planes de membresía con precios y porcentajes de descuento]`**
 
 ---
 
