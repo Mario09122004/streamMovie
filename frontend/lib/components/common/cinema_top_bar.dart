@@ -31,9 +31,9 @@ class CinemaTopBar extends StatelessWidget {
     (0, 'Cartelera'),
     (1, 'Estrenos'),
     (2, 'Eventos'),
-    (5, 'Dulcería'),
     (3, 'Recomendaciones'),
-    (4, 'Mi Perfil'),
+    (4, 'Dulcería'),
+    (5, 'Mi Perfil'),
   ];
 
   @override
