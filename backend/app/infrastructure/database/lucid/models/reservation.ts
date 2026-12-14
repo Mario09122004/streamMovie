@@ -31,6 +31,12 @@ export default class Reservation extends BaseModel {
   @column()
   declare status: ReservationStatus
 
+  @column({ consume: (v: unknown) => Number(v) })
+  declare discountPercentage: number
+
+  @column({ consume: (v: unknown) => Number(v) })
+  declare discountAmount: number
+
   @column.dateTime()
   declare validatedAt: DateTime | null
 

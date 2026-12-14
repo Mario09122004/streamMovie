@@ -25,6 +25,8 @@ void main() {
       id: 1,
       reservationCode: 'MOV-C764F7',
       totalAmount: 185,
+      discountPercentage: 0,
+      discountAmount: 0,
       status: 'confirmed',
       movieTitle: 'Duna: Parte Tres',
       cinemaName: 'CineHUB Paseo Durango',

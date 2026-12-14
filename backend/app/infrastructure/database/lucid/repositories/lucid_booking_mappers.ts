@@ -93,6 +93,8 @@ export const toReservationEntity = (r: Reservation): ReservationEntity => ({
   pickupCinemaName: r.cinema?.name ?? null,
   reservationCode: r.reservationCode,
   totalAmount: r.totalAmount,
+  discountPercentage: r.discountPercentage,
+  discountAmount: r.discountAmount,
   status: r.status,
   createdAt: r.createdAt?.toISO() ?? '',
   validatedAt: r.validatedAt?.toISO() ?? null,

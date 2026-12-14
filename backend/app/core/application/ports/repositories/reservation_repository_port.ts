@@ -16,13 +16,15 @@ export interface ReservationRepositoryPort {
   createSnackOrder(
     userId: number,
     cinemaId: number,
-    snacks: SnackOrder[]
+    snacks: SnackOrder[],
+    discountPercentage?: number | null
   ): Promise<ReservationEntity>
   createBooking(
     userId: number,
     showtimeId: number,
     seatIds: number[],
-    snacks?: SnackOrder[]
+    snacks?: SnackOrder[],
+    discountPercentage?: number | null
   ): Promise<ReservationEntity>
   cancelBooking(userId: number, reservationId: number): Promise<ReservationEntity | null>
   validateByCode(reservationCode: string, adminUserId: number): Promise<TicketValidationAttempt>

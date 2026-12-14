@@ -111,7 +111,26 @@ class DigitalTicketCard extends StatelessWidget {
           const SizedBox(height: AppSpacing.sm),
           if (reservation.snackLines.isNotEmpty)
             Text('Dulcería: ${reservation.snackLines.join(', ')}', style: theme.textTheme.bodySmall),
-          Text('\$${reservation.totalAmount.toStringAsFixed(2)} MXN', style: theme.textTheme.titleMedium),
+          if (reservation.hasDiscount) ...[
+            Text(
+              '\$${reservation.subtotal.toStringAsFixed(2)} MXN',
+              style: theme.textTheme.bodySmall?.copyWith(
+                decoration: TextDecoration.lineThrough,
+                color: AppColors.textMuted,
+              ),
+            ),
+            Text(
+              reservation.discountLabel,
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: Colors.green,
+                fontWeight: FontWeight.bold,
+              ),
+            ),
+          ],
+          Text(
+            '\$${reservation.totalAmount.toStringAsFixed(2)} MXN',
+            style: theme.textTheme.titleMedium,
+          ),
           const SizedBox(height: AppSpacing.sm),
           OutlinedButton.icon(
             onPressed: onEnlargePass,

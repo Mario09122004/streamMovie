@@ -6,9 +6,13 @@ import type {
 import { DomainError } from '#core/domain/errors/domain_error'
 import { ResourceNotFoundError } from '#core/domain/errors/resource_not_found_error'
 import type { ReservationRepositoryPort } from '#core/application/ports/repositories/reservation_repository_port'
+import type { MembershipRepositoryPort } from '#core/application/ports/repositories/membership_repository_port'
 
 export class CreateReservationUseCase {
-  constructor(private readonly reservations: ReservationRepositoryPort) {}
+  constructor(
+    private readonly reservations: ReservationRepositoryPort,
+    private readonly memberships: MembershipRepositoryPort
+  ) {}
 
   async execute(
     userId: number,
@@ -20,12 +24,23 @@ export class CreateReservationUseCase {
     if (uniqueSeatIds.length === 0) {
       throw new DomainError('Debes seleccionar al menos un asiento.', 'EMPTY_SEATS', 400)
     }
-    return this.reservations.createBooking(userId, showtimeId, uniqueSeatIds, snacks)
+
+    const discountPercentage = await this.memberships.activeDiscountPercentage(userId)
+    return this.reservations.createBooking(
+      userId,
+      showtimeId,
+      uniqueSeatIds,
+      snacks,
+      discountPercentage
+    )
   }
 }
 
 export class CreateSnackOrderUseCase {
-  constructor(private readonly reservations: ReservationRepositoryPort) {}
+  constructor(
+    private readonly reservations: ReservationRepositoryPort,
+    private readonly memberships: MembershipRepositoryPort
+  ) {}
 
   async execute(
     userId: number,
@@ -35,7 +50,14 @@ export class CreateSnackOrderUseCase {
     if (snacks.length === 0) {
       throw new DomainError('Elige al menos un producto.', 'EMPTY_ORDER', 400)
     }
-    return this.reservations.createSnackOrder(userId, cinemaId, snacks)
+
+    const discountPercentage = await this.memberships.activeDiscountPercentage(userId)
+    return this.reservations.createSnackOrder(
+      userId,
+      cinemaId,
+      snacks,
+      discountPercentage
+    )
   }
 }
 

@@ -35,6 +35,8 @@ export interface ReservationEntity {
   pickupCinemaName?: string | null
   reservationCode: string
   totalAmount: number
+  discountPercentage: number
+  discountAmount: number
   status: ReservationStatus
   createdAt: string
   validatedAt?: string | null

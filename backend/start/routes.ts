@@ -23,6 +23,7 @@ const ReservationsController = () => import('#controllers/reservations_controlle
 const NotificationsController = () => import('#controllers/notifications_controller')
 const AdminController = () => import('#controllers/admin_controller')
 const PlansController = () => import('#controllers/plans_controller')
+const MembershipsController = () => import('#controllers/memberships_controller')
 
 router
   .group(() => {
@@ -184,6 +185,22 @@ router
         router.put('/:code/vote', [PlansController, 'vote'])
       })
       .prefix('/plans')
+      .use(middleware.auth())
+
+    /*
+    |--------------------------------------------------------------------------
+    | Memberships (/api/v1/memberships)
+    |--------------------------------------------------------------------------
+    */
+    router
+      .group(() => {
+        router.get('/', [MembershipsController, 'index'])
+        router.get('/me', [MembershipsController, 'me'])
+        router.post('/subscribe', [MembershipsController, 'subscribe'])
+        router.post('/extend', [MembershipsController, 'extend'])
+        router.patch('/me/cancel', [MembershipsController, 'cancel'])
+      })
+      .prefix('/memberships')
       .use(middleware.auth())
 
     /*

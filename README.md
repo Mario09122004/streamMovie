@@ -69,6 +69,7 @@ Las migraciones de dulcería son `1796430248413_create_snacks_tables` (crea las 
 | **Plan con amigos** | Ficha de una película → *Armar plan con amigos* | Eliges de 2 a 5 horarios, compartes el enlace o código y cada quien vota. |
 | **Mis planes** | Perfil → *Mis planes* | Los planes que creaste o en los que votaste (los 20 más recientes). |
 | **Borrar mi reseña** | Ficha de una película → *Borrar* | |
+| **Membresías** | Perfil → *Mi membresía* | Plata ($99 MXN, 10%), Oro ($149 MXN, 15%) o Diamante ($199 MXN, 20%). Aplica descuento automático en boletos y dulcería mientras esté activa. Se puede cancelar o ampliar (cambiar a otro plan) con pago simulado. |
 | **Editar y borrar eventos** | Panel Admin → *Eventos* | |
 
 ### Reglas que cambiaron
@@ -295,7 +296,7 @@ streamMovie/
 
 ## 5. Modelo de Base de Datos (Mermaid ER)
 
-El esquema `movies_app` consta de **21 tablas** generadas mediante las migraciones en `backend/database/migrations/`:
+El esquema `movies_app` consta de **23 tablas** generadas mediante las migraciones en `backend/database/migrations/`:
 
 ```mermaid
 erDiagram
@@ -332,6 +333,9 @@ erDiagram
     snacks ||--o{ reservation_snacks : "se vende"
     notifications ||--o{ notification_reads : "marcada en"
     movies ||--o{ notifications : "vincula"
+    users ||--o{ memberships : "tiene"
+    memberships ||--o{ user_memberships : "genera"
+    users ||--o{ user_memberships : "adquiere"
 
     users {
         int id PK
@@ -503,6 +507,25 @@ erDiagram
         timestamp scheduled_for
         boolean is_delivered
     }
+    memberships {
+        int id PK
+        string name
+        text description
+        decimal price
+        int duration_months
+        decimal discount_percentage
+        json benefits
+        boolean is_active
+    }
+    user_memberships {
+        int id PK
+        int user_id FK
+        int membership_id FK
+        datetime starts_at
+        datetime expires_at
+        enum status "active | cancelled | expired"
+        boolean auto_renew
+    }
 ```
 
 ---
@@ -576,6 +599,16 @@ Registro y login comparten un límite de 10 intentos por minuto por IP (`429`).
 | `GET` | `/api/v1/plans` | `Bearer` | Mis planes: los que creaste o en los que votaste (los 20 más recientes). |
 | `GET` | `/api/v1/plans/:code` | `Bearer` | Opciones, precio por persona y nombres de pila de quienes votaron. Cualquiera con el código puede verlo. |
 | `PUT` | `/api/v1/plans/:code/vote` | `Bearer` | Vota o cambia el voto (`{ showtimeId }`). El primer voto avisa al creador. |
+
+### Membresías
+
+| Método | Ruta | Auth / Rol | Descripción |
+|---|---|---|---|
+| `GET` | `/api/v1/memberships` | `Bearer` | Catálogo de planes disponibles (Plata, Oro, Diamante). |
+| `GET` | `/api/v1/memberships/me` | `Bearer` | Membresías del usuario logueado. |
+| `POST` | `/api/v1/memberships/subscribe` | `Bearer` | Suscribe al usuario a un plan (`{ membershipId }`). Pago simulado previo. `409` si ya hay una activa. |
+| `POST` | `/api/v1/memberships/extend` | `Bearer` | Amplía/cambia a otro plan desde una membresía activa (`{ membershipId }`). Pago simulado previo. `404` si no hay activa. |
+| `PATCH` | `/api/v1/memberships/me/cancel` | `Bearer` | Cancela la membresía activa del usuario. |
 
 ### Administración y Validación QR (`/api/v1/admin`)
 
