@@ -37,6 +37,22 @@ class AuthService {
     return UserModel.fromJson(res['user'] as Map<String, dynamic>);
   }
 
+  Future<void> requestPasswordReset(String email) async {
+    await _client.post(
+      ApiConstants.authForgotPassword,
+      body: {'email': email.trim()},
+      includeAuth: false,
+    );
+  }
+
+  Future<void> resetPassword({required String token, required String password}) async {
+    await _client.post(
+      ApiConstants.authResetPassword,
+      body: {'token': token.trim(), 'password': password},
+      includeAuth: false,
+    );
+  }
+
   Future<UserModel> getMe() async {
     final res = await _client.get(ApiConstants.usersMe) as Map<String, dynamic>;
     return UserModel.fromJson(res['user'] as Map<String, dynamic>);
@@ -71,4 +87,3 @@ class AuthService {
     return token != null && token.isNotEmpty;
   }
 }
-

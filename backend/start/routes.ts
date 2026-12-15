@@ -44,6 +44,8 @@ router
       .group(() => {
         router.post('/register', [AuthController, 'register']).use(authThrottle)
         router.post('/login', [AuthController, 'login']).use(authThrottle)
+        router.post('/forgot-password', [AuthController, 'requestPasswordReset']).use(authThrottle)
+        router.post('/reset-password', [AuthController, 'resetPassword']).use(authThrottle)
         router.post('/logout', [AuthController, 'logout']).use(middleware.auth())
       })
       .prefix('/auth')

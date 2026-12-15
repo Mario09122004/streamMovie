@@ -11,6 +11,7 @@ import '../../core/app_scope.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_theme.dart';
 import 'register_view.dart';
+import 'forgot_password_view.dart';
 
 class LoginView extends StatefulWidget {
   const LoginView({super.key, this.preloadPosters = true});
@@ -137,6 +138,11 @@ class _LoginViewState extends State<LoginView> {
                                   const SizedBox(height: AppSpacing.lg),
                                   AppPrimaryButton(label: 'Iniciar sesión', isLoading: auth.isLoading, onPressed: _submit),
                                   const SizedBox(height: AppSpacing.sm),
+                                  TextButton(
+                                    onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const ForgotPasswordView())),
+                                    child: const Text('¿Olvidaste tu contraseña?'),
+                                  ),
+                                  const SizedBox(height: AppSpacing.xs),
                                   TextButton(
                                     onPressed: () => Navigator.of(context).push(
                                       MaterialPageRoute<void>(builder: (_) => const RegisterView()),

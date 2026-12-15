@@ -14,6 +14,10 @@ import { OperationsSeeder } from '#infrastructure/bootstrap/operations_seeder'
 import { AutoBootstrapService } from '#infrastructure/bootstrap/auto_bootstrap_service'
 import { RegisterUserUseCase } from '#core/application/use_cases/register_user_use_case'
 import { LoginUserUseCase } from '#core/application/use_cases/login_user_use_case'
+import {
+  RequestPasswordResetUseCase,
+  ResetPasswordUseCase,
+} from '#core/application/use_cases/password_recovery_use_cases'
 import { LogoutUserUseCase } from '#core/application/use_cases/logout_user_use_case'
 import {
   GetProfileUseCase,
@@ -75,6 +79,7 @@ import {
 } from '#core/application/use_cases/manage_admin_catalog_use_case'
 import { ValidateTicketUseCase } from '#core/application/use_cases/validate_ticket_use_case'
 import { LucidPlanRepository } from '#infrastructure/database/lucid/repositories/lucid_plan_repository'
+import { ResendEmailSender } from '#infrastructure/external/resend/resend_email_sender'
 import {
   CreatePlanUseCase,
   GetPlanUseCase,
@@ -107,6 +112,8 @@ export class AppContainer {
 
   readonly registerUser = new RegisterUserUseCase(this.userRepo, this.hasher, this.tokenIssuer)
   readonly loginUser = new LoginUserUseCase(this.userRepo, this.hasher, this.tokenIssuer)
+  readonly requestPasswordReset = new RequestPasswordResetUseCase(this.userRepo, new ResendEmailSender())
+  readonly resetPassword = new ResetPasswordUseCase(this.userRepo, this.hasher)
   readonly logoutUser = new LogoutUserUseCase(this.tokenIssuer)
   readonly getProfile = new GetProfileUseCase(this.userRepo)
   readonly updateProfile = new UpdateProfileUseCase(this.userRepo)

@@ -69,5 +69,8 @@
       "./app/infrastructure/http/middleware/*.ts"
     ]
   },
-  "prettier": "@adonisjs/prettier-config"
+  "prettier": "@adonisjs/prettier-config",
+  "allowScripts": {
+    "@swc/core@1.11.24": true
+  }
 }

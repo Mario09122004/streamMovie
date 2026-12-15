@@ -5,6 +5,7 @@ import 'components/common/loading_indicator.dart';
 import 'core/app_scope.dart';
 import 'core/theme/app_theme.dart';
 import 'views/auth/login_view.dart';
+import 'views/auth/reset_password_view.dart';
 import 'views/home/main_shell_view.dart';
 import 'views/plans/plan_view.dart';
 
@@ -29,6 +30,7 @@ class _MoviesAppState extends State<MoviesApp> {
   bool _wasAuthenticated = false;
   // Enlace de invitación (?plan=CÓDIGO): se abre al haber sesión.
   String? _pendingPlan = Uri.base.queryParameters['plan'];
+  final String? _resetToken = Uri.base.queryParameters['resetToken'];
 
   @override
   void initState() {
@@ -105,6 +107,8 @@ class _MoviesAppState extends State<MoviesApp> {
             }
             return _deps.authController.isAuthenticated
                 ? const MainShellView()
+                : _resetToken != null && _resetToken.isNotEmpty
+                    ? ResetPasswordView(token: _resetToken)
                 : LoginView(preloadPosters: !widget.skipSessionRestore);
           },
         ),
