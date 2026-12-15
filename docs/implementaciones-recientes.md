@@ -64,3 +64,12 @@ Después de cambiar correctamente la contraseña, el usuario es redirigido a la 
 - Migraciones de base de datos aplicadas correctamente.
 - `flutter analyze`: sin errores nuevos; permanecen avisos deprecated preexistentes de Flutter.
 
+## Compartir películas
+
+Se añadió la opción **Compartir película** en la ficha de cada película.
+
+- Utiliza el menú nativo de compartir mediante `share_plus`.
+- Comparte el título y la sinopsis.
+- Incluye un enlace con el identificador de la película.
+- Al abrir el enlace en la versión web, la aplicación conserva la película pendiente.
+- Después de iniciar sesión, se abre automáticamente la ficha de la película compartida.

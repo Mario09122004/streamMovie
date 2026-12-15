@@ -7,6 +7,7 @@ import 'core/theme/app_theme.dart';
 import 'views/auth/login_view.dart';
 import 'views/auth/reset_password_view.dart';
 import 'views/home/main_shell_view.dart';
+import 'views/movies/movie_detail_view.dart';
 import 'views/plans/plan_view.dart';
 
 void main() {
@@ -30,6 +31,7 @@ class _MoviesAppState extends State<MoviesApp> {
   bool _wasAuthenticated = false;
   // Enlace de invitación (?plan=CÓDIGO): se abre al haber sesión.
   String? _pendingPlan = Uri.base.queryParameters['plan'];
+  int? _pendingMovie = int.tryParse(Uri.base.queryParameters['movie'] ?? '');
   final String? _resetToken = Uri.base.queryParameters['resetToken'];
 
   @override
@@ -64,6 +66,15 @@ class _MoviesAppState extends State<MoviesApp> {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         _navigatorKey.currentState?.push(
           MaterialPageRoute<void>(builder: (_) => PlanView(code: code)),
+        );
+      });
+    }
+    final movieId = _pendingMovie;
+    if (isAuth && movieId != null) {
+      _pendingMovie = null;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        _navigatorKey.currentState?.push(
+          MaterialPageRoute<void>(builder: (_) => MovieDetailView(movieId: movieId)),
         );
       });
     }

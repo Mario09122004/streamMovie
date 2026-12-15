@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:pointer_interceptor/pointer_interceptor.dart';
+import 'package:share_plus/share_plus.dart';
 
 import '../../components/booking/date_selector_bar.dart';
 import '../../components/common/authenticated_page_scaffold.dart';
@@ -123,6 +124,13 @@ class _MovieDetailViewState extends State<MovieDetailView> {
     }
   }
 
+  Future<void> _shareMovie(MovieDetailModel detail) async {
+    final movie = detail.movie;
+    final appUrl = Uri.base.replace(queryParameters: {'movie': movie.id.toString()}).toString();
+    final text = '${movie.title}\n\n${movie.synopsis}\n\nConsulta la ficha en CineHUB: $appUrl';
+    await Share.share(text, subject: 'CineHUB: ${movie.title}');
+  }
+
   @override
   Widget build(BuildContext context) {
     final favorites = AppScope.of(context).favoritesController;
@@ -157,6 +165,16 @@ class _MovieDetailViewState extends State<MovieDetailView> {
                 movie: detail.movie.copyWith(isFavorite: isFav),
                 onToggleFavorite: () => favorites.toggleFavorite(detail.movie),
                 isBusy: favorites.isPending(detail.movie.id),
+              ),
+              MaxWidthContainer(
+                child: Align(
+                  alignment: Alignment.centerRight,
+                  child: OutlinedButton.icon(
+                    onPressed: () => _shareMovie(detail),
+                    icon: const Icon(Icons.share_outlined, size: 18),
+                    label: const Text('Compartir película'),
+                  ),
+                ),
               ),
               const SizedBox(height: AppSpacing.lg),
               MaxWidthContainer(
