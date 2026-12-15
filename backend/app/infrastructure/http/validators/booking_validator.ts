@@ -37,6 +37,7 @@ export const createSnackOrderValidator = vine.compile(
   vine.object({
     cinemaId: vine.number().positive(),
     snacks: snackList().minLength(1),
+    couponCode: vine.string().trim().maxLength(32).nullable().optional(),
   })
 )
 
@@ -45,6 +46,7 @@ export const createReservationValidator = vine.compile(
     showtimeId: vine.number().positive(),
     seatIds: vine.array(vine.number().positive()).minLength(1).maxLength(10),
     snacks: snackList().optional(),
+    couponCode: vine.string().trim().maxLength(32).nullable().optional(),
   })
 )
 

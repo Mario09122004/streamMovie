@@ -250,7 +250,7 @@ class BookingController extends ChangeNotifier {
     }
   }
 
-  Future<ReservationModel?> confirmBooking(int showtimeId, {Map<int, int> snacks = const {}}) async {
+  Future<ReservationModel?> confirmBooking(int showtimeId, {Map<int, int> snacks = const {}, String? couponCode}) async {
     if (_selectedSeatIds.isEmpty || _isSubmitting) return null;
     _isSubmitting = true;
     _errorMessage = null;
@@ -260,6 +260,7 @@ class BookingController extends ChangeNotifier {
         showtimeId,
         _selectedSeatIds.toList(),
         snacks,
+        couponCode,
       );
       _selectedSeatIds.clear();
       await _refreshSeatMapSilently(showtimeId);
@@ -306,4 +307,3 @@ class BookingController extends ChangeNotifier {
     }
   }
 }
-

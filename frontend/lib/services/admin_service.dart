@@ -3,6 +3,7 @@ import '../core/network/api_client.dart';
 import '../models/event_model.dart';
 import '../models/movie_model.dart';
 import '../models/ticket_validation_result.dart';
+import '../models/coupon_model.dart';
 
 class AdminService {
   AdminService(this._client);
@@ -66,5 +67,18 @@ class AdminService {
     ) as Map<String, dynamic>;
     return TicketValidationResult.fromJson(res['data'] as Map<String, dynamic>);
   }
-}
 
+  Future<List<CouponModel>> getCoupons() async {
+    final res = await _client.get(ApiConstants.adminCoupons) as Map<String, dynamic>;
+    final list = res['data'] as List<dynamic>? ?? [];
+    return list.whereType<Map<String, dynamic>>().map(CouponModel.fromJson).toList();
+  }
+
+  Future<void> createCoupon(Map<String, dynamic> payload) =>
+      _client.post(ApiConstants.adminCoupons, body: payload);
+
+  Future<void> updateCoupon(int id, Map<String, dynamic> payload) =>
+      _client.put('${ApiConstants.adminCoupons}/$id', body: payload);
+
+  Future<void> deleteCoupon(int id) => _client.delete('${ApiConstants.adminCoupons}/$id');
+}

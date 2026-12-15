@@ -18,7 +18,8 @@ export class CreateReservationUseCase {
     userId: number,
     showtimeId: number,
     seatIds: number[],
-    snacks: SnackOrder[] = []
+    snacks: SnackOrder[] = [],
+    couponCode: string | null = null
   ): Promise<ReservationEntity> {
     const uniqueSeatIds = [...new Set(seatIds)]
     if (uniqueSeatIds.length === 0) {
@@ -31,7 +32,8 @@ export class CreateReservationUseCase {
       showtimeId,
       uniqueSeatIds,
       snacks,
-      discountPercentage
+      discountPercentage,
+      couponCode
     )
   }
 }
@@ -45,7 +47,8 @@ export class CreateSnackOrderUseCase {
   async execute(
     userId: number,
     cinemaId: number,
-    snacks: SnackOrder[]
+    snacks: SnackOrder[],
+    couponCode: string | null = null
   ): Promise<ReservationEntity> {
     if (snacks.length === 0) {
       throw new DomainError('Elige al menos un producto.', 'EMPTY_ORDER', 400)
@@ -56,7 +59,8 @@ export class CreateSnackOrderUseCase {
       userId,
       cinemaId,
       snacks,
-      discountPercentage
+      discountPercentage,
+      couponCode
     )
   }
 }

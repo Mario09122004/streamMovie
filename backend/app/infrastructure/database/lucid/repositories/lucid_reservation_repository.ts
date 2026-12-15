@@ -10,6 +10,8 @@ import Snack from '#models/snack'
 import Cinema from '#models/cinema'
 import type { TransactionClientContract } from '@adonisjs/lucid/types/database'
 import Notification from '#models/notification'
+import Coupon from '#models/coupon'
+import CouponRedemption from '#models/coupon_redemption'
 import { DomainError } from '#core/domain/errors/domain_error'
 import { ResourceNotFoundError } from '#core/domain/errors/resource_not_found_error'
 import { SeatAlreadyReservedError } from '#core/domain/errors/seat_already_reserved_error'
@@ -52,6 +54,20 @@ const totalOf = (lines: { quantity: number; unitPrice: number }[]) =>
 
 const newCode = () => `MOV-${randomBytes(3).toString('hex').toUpperCase()}`
 
+async function applyCoupon(couponCode: string | null, userId: number, subtotal: number, trx: TransactionClientContract) {
+  if (!couponCode) return { code: null, amount: 0 }
+  const normalized = couponCode.trim().toUpperCase()
+  const coupon = await Coupon.query({ client: trx }).where('code', normalized).forUpdate().first()
+  const now = DateTime.now()
+  if (!coupon || !coupon.isActive || (coupon.startsAt && coupon.startsAt > now) || (coupon.expiresAt && coupon.expiresAt < now) || (coupon.maxUses !== null && coupon.usedCount >= coupon.maxUses) || subtotal < coupon.minimumPurchase) {
+    throw new DomainError('El cupón no es válido para esta compra.', 'INVALID_COUPON', 400)
+  }
+  const alreadyUsed = await CouponRedemption.query({ client: trx }).where('couponId', coupon.id).where('userId', userId).first()
+  if (alreadyUsed) throw new DomainError('Este cupón ya fue utilizado.', 'COUPON_ALREADY_USED', 400)
+  const amount = coupon.type === 'percentage' ? subtotal * (coupon.value / 100) : coupon.value
+  return { coupon, code: coupon.code, amount: Math.min(subtotal, Number(amount.toFixed(2))) }
+}
+
 export class LucidReservationRepository implements ReservationRepositoryPort {
   async findActiveSnacks(): Promise<SnackEntity[]> {
     const rows = await Snack.query().where('isActive', true).orderBy('id', 'asc')
@@ -77,7 +93,8 @@ export class LucidReservationRepository implements ReservationRepositoryPort {
     showtimeId: number,
     seatIds: number[],
     snacks: SnackOrder[] = [],
-    discountPercentage: number | null = null
+    discountPercentage: number | null = null,
+    couponCode: string | null = null
   ): Promise<ReservationEntity> {
     try {
       const created = await db.transaction(async (trx) => {
@@ -118,7 +135,9 @@ export class LucidReservationRepository implements ReservationRepositoryPort {
 
         const subtotal = Number((showtime.price * seats.length + snacksTotal).toFixed(2))
         const discountPct = Number(discountPercentage ?? 0)
-        const discountAmount = Number((subtotal * (discountPct / 100)).toFixed(2))
+        const membershipDiscount = subtotal * (discountPct / 100)
+        const coupon = await applyCoupon(couponCode, userId, subtotal, trx)
+        const discountAmount = Math.min(subtotal, Number((membershipDiscount + coupon.amount).toFixed(2)))
         const totalAmount = Number((subtotal - discountAmount).toFixed(2))
 
         const code = newCode()
@@ -127,6 +146,7 @@ export class LucidReservationRepository implements ReservationRepositoryPort {
             userId,
             showtimeId: showtime.id,
             reservationCode: code,
+            couponCode: coupon.code,
             totalAmount,
             discountPercentage: discountPct,
             discountAmount,
@@ -134,6 +154,11 @@ export class LucidReservationRepository implements ReservationRepositoryPort {
           },
           { client: trx }
         )
+        if (coupon.coupon) {
+          coupon.coupon.usedCount += 1
+          await coupon.coupon.useTransaction(trx).save()
+          await CouponRedemption.create({ couponId: coupon.coupon.id, userId, reservationId: reservation.id }, { client: trx })
+        }
 
         await ReservationSeat.createMany(
           seats.map((seat) => ({
@@ -183,7 +208,8 @@ export class LucidReservationRepository implements ReservationRepositoryPort {
     userId: number,
     cinemaId: number,
     snacks: SnackOrder[],
-    discountPercentage: number | null = null
+    discountPercentage: number | null = null,
+    couponCode: string | null = null
   ): Promise<ReservationEntity> {
     const created = await db.transaction(async (trx) => {
       const cinema = await Cinema.query({ client: trx }).where('id', cinemaId).first()
@@ -192,7 +218,9 @@ export class LucidReservationRepository implements ReservationRepositoryPort {
       const lines = await priceSnacks(snacks, trx)
       const subtotal = Number(totalOf(lines).toFixed(2))
       const discountPct = Number(discountPercentage ?? 0)
-      const discountAmount = Number((subtotal * (discountPct / 100)).toFixed(2))
+      const membershipDiscount = subtotal * (discountPct / 100)
+      const coupon = await applyCoupon(couponCode, userId, subtotal, trx)
+      const discountAmount = Math.min(subtotal, Number((membershipDiscount + coupon.amount).toFixed(2)))
       const totalAmount = Number((subtotal - discountAmount).toFixed(2))
       const code = newCode()
       const reservation = await Reservation.create(
@@ -201,6 +229,7 @@ export class LucidReservationRepository implements ReservationRepositoryPort {
           cinemaId,
           showtimeId: null,
           reservationCode: code,
+          couponCode: coupon.code,
           totalAmount,
           discountPercentage: discountPct,
           discountAmount,
@@ -208,6 +237,11 @@ export class LucidReservationRepository implements ReservationRepositoryPort {
         },
         { client: trx }
       )
+      if (coupon.coupon) {
+        coupon.coupon.usedCount += 1
+        await coupon.coupon.useTransaction(trx).save()
+        await CouponRedemption.create({ couponId: coupon.coupon.id, userId, reservationId: reservation.id }, { client: trx })
+      }
       await ReservationSnack.createMany(
         lines.map((line) => ({ ...line, reservationId: reservation.id })),
         { client: trx }

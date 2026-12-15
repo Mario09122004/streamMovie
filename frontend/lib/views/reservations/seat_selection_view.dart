@@ -85,6 +85,22 @@ class _SeatSelectionViewState extends State<SeatSelectionView> {
             ),
           );
     if (order == null || !mounted) return;
+    final couponController = TextEditingController();
+    final couponCode = await showDialog<String>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Cupón de promoción'),
+        content: TextField(
+          controller: couponController,
+          textCapitalization: TextCapitalization.characters,
+          decoration: const InputDecoration(hintText: 'Opcional'),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('Omitir')),
+          FilledButton(onPressed: () => Navigator.pop(dialogContext, couponController.text), child: const Text('Aplicar')),
+        ],
+      ),
+    );
     final paid = await PaymentDialog.show(
       context,
       seatCodes: booking.selectedSeats.map((s) => s.seatCode).toList(),
@@ -92,7 +108,7 @@ class _SeatSelectionViewState extends State<SeatSelectionView> {
       total: booking.totalAmount + snackTotal(snacks, order),
     );
     if (!paid || !mounted) return;
-    final created = await booking.confirmBooking(widget.showtimeId, snacks: order);
+    final created = await booking.confirmBooking(widget.showtimeId, snacks: order, couponCode: couponCode);
     if (!mounted) return;
     if (created == null) {
       ScaffoldMessenger.of(context).showSnackBar(

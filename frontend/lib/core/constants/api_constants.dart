@@ -62,4 +62,5 @@ class ApiConstants {
   static const String adminRooms = '/admin/rooms';
   static const String adminShowtimes = '/admin/showtimes';
   static const String adminValidateTicket = '/admin/tickets/validate';
+  static const String adminCoupons = '/admin/coupons';
 }
