@@ -24,6 +24,57 @@ services:
       retries: 15
       start_period: 15s
 
+  backend:
+    build:
+      context: ./backend
+    container_name: cinehub_backend
+    restart: unless-stopped
+    environment:
+      TZ: ${TZ:-America/Monterrey}
+      PORT: 3333
+      HOST: 0.0.0.0
+      NODE_ENV: production
+      LOG_LEVEL: ${LOG_LEVEL:-info}
+      APP_KEY: ${APP_KEY:?Define APP_KEY en el .env raíz}
+      DB_HOST: mysql
+      DB_PORT: 3306
+      DB_USER: cinehub_user
+      DB_PASSWORD: ${DB_PASSWORD:-cinehub_pass_123}
+      DB_DATABASE: movies_app
+      TMDB_API_KEY: ${TMDB_API_KEY:-}
+      MAIL_PROVIDER: ${MAIL_PROVIDER:-resend}
+      MAIL_API_KEY: ${MAIL_API_KEY:-}
+      MAIL_FROM_EMAIL: ${MAIL_FROM_EMAIL:-onboarding@resend.dev}
+      MAIL_FROM_NAME: ${MAIL_FROM_NAME:-CineHUB}
+      FRONTEND_URL: ${FRONTEND_URL:-http://localhost:8080}
+    depends_on:
+      mysql:
+        condition: service_healthy
+    expose:
+      - "3333"
+    networks:
+      - default
+      - cf-net
+
+  frontend:
+    build:
+      context: ./frontend
+      args:
+        API_URL: ${FRONTEND_API_URL:-http://localhost:3333/api/v1}
+    container_name: cinehub_frontend
+    restart: unless-stopped
+    depends_on:
+      - backend
+    ports:
+      - "8080:80"
+    networks:
+      - default
+      - cf-net
+
 volumes:
   mysql_data:
 
+networks:
+  cf-net:
+    external: true
+    name: cf-net
