@@ -20,22 +20,24 @@ export default class ReservationsController {
   }
 
   async storeSnackOrder({ auth, request, response }: HttpContext) {
-    const { cinemaId, snacks } = await request.validateUsing(createSnackOrderValidator)
+    const { cinemaId, snacks, couponCode } = await request.validateUsing(createSnackOrderValidator)
     const data = await this.container.createSnackOrder.execute(
       auth.getUserOrFail().id,
       cinemaId,
-      snacks
+      snacks,
+      couponCode
     )
     return response.created({ message: 'Pedido confirmado.', data })
   }
 
   async store({ auth, request, response }: HttpContext) {
-    const { showtimeId, seatIds, snacks } = await request.validateUsing(createReservationValidator)
+    const { showtimeId, seatIds, snacks, couponCode } = await request.validateUsing(createReservationValidator)
     const data = await this.container.createReservation.execute(
       auth.getUserOrFail().id,
       showtimeId,
       seatIds,
-      snacks
+      snacks,
+      couponCode
     )
     return response.created({ message: 'Reservación confirmada exitosamente.', data })
   }

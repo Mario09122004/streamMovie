@@ -7,6 +7,15 @@ import {
   updateMovieValidator,
 } from '#validators/movie_validator'
 import { validateTicketValidator } from '#validators/validate_ticket_validator'
+import Coupon from '#models/coupon'
+import { couponUpdateValidator, couponValidator } from '#validators/coupon_validator'
+import { DateTime } from 'luxon'
+
+const couponDates = (payload: Record<string, unknown>) => ({
+  ...payload,
+  startsAt: payload.startsAt ? DateTime.fromISO(String(payload.startsAt)) : null,
+  expiresAt: payload.expiresAt ? DateTime.fromISO(String(payload.expiresAt)) : null,
+})
 
 @inject()
 export default class AdminController {
@@ -71,5 +80,28 @@ export default class AdminController {
     const data = await this.container.bootstrapService.syncExpandedCatalog(28)
     return response.ok({ message: 'Catálogo sincronizado correctamente.', data })
   }
-}
 
+  async coupons({ response }: HttpContext) {
+    return response.ok({ data: await Coupon.query().orderBy('createdAt', 'desc') })
+  }
+
+  async storeCoupon({ request, response }: HttpContext) {
+    const payload = await request.validateUsing(couponValidator)
+    const data = await Coupon.create(couponDates({ ...payload, code: payload.code.toUpperCase() }))
+    return response.created({ message: 'Cupón creado correctamente.', data })
+  }
+
+  async updateCoupon({ params, request, response }: HttpContext) {
+    const payload = await request.validateUsing(couponUpdateValidator)
+    const coupon = await Coupon.findOrFail(Number(params.id))
+    coupon.merge(couponDates({ ...payload, code: payload.code?.toUpperCase() }))
+    await coupon.save()
+    return response.ok({ message: 'Cupón actualizado correctamente.', data: coupon })
+  }
+
+  async destroyCoupon({ params, response }: HttpContext) {
+    const coupon = await Coupon.findOrFail(Number(params.id))
+    await coupon.delete()
+    return response.ok({ message: 'Cupón eliminado correctamente.' })
+  }
+}

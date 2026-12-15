@@ -55,6 +55,7 @@ class BookingsService {
     int showtimeId,
     List<int> seatIds, [
     Map<int, int> snacks = const {},
+    String? couponCode,
   ]) async {
     final res = await _client.post(
       ApiConstants.reservations,
@@ -62,6 +63,7 @@ class BookingsService {
         'showtimeId': showtimeId,
         'seatIds': seatIds,
         if (snacks.isNotEmpty) 'snacks': _snackList(snacks),
+        if (couponCode != null && couponCode.trim().isNotEmpty) 'couponCode': couponCode.trim(),
       },
     ) as Map<String, dynamic>;
     return ReservationModel.fromJson(res['data'] as Map<String, dynamic>);
@@ -125,4 +127,3 @@ class BookingsService {
     );
   }
 }
-

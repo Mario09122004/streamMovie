@@ -14,6 +14,7 @@ import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_theme.dart';
 import '../../models/event_model.dart';
 import '../../models/movie_model.dart';
+import '../../models/coupon_model.dart';
 
 class AdminView extends StatefulWidget {
   const AdminView({super.key, this.standalone = false});
@@ -27,6 +28,42 @@ class AdminView extends StatefulWidget {
 class _AdminViewState extends State<AdminView> {
   final _queryCtrl = TextEditingController();
   bool _loaded = false;
+
+  Future<void> _couponForm(BuildContext context, AdminController admin, [CouponModel? existing]) async {
+    final code = TextEditingController(text: existing?.code ?? '');
+    final value = TextEditingController(text: existing == null ? '' : '${existing.value}');
+    final minimum = TextEditingController(text: existing == null ? '0' : '${existing.minimumPurchase}');
+    final maxUses = TextEditingController(text: existing?.maxUses == null ? '' : '${existing!.maxUses}');
+    var type = existing?.type ?? 'percentage';
+    var isActive = existing?.isActive ?? true;
+    final result = await showDialog<Map<String, dynamic>>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(builder: (_, setState) => AlertDialog(
+        title: Text(existing == null ? 'Nuevo cupón' : 'Editar cupón'),
+        content: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, children: [
+          TextField(controller: code, decoration: const InputDecoration(labelText: 'Código')),
+          DropdownButtonFormField<String>(value: type, items: const [
+            DropdownMenuItem(value: 'percentage', child: Text('Porcentaje')),
+            DropdownMenuItem(value: 'fixed', child: Text('Monto fijo')),
+          ], onChanged: (v) => setState(() => type = v ?? type)),
+          TextField(controller: value, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Valor')),
+          TextField(controller: minimum, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Compra mínima')),
+          TextField(controller: maxUses, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Usos máximos (opcional)')),
+          CheckboxListTile(value: isActive, contentPadding: EdgeInsets.zero, title: const Text('Promoción activa'), onChanged: (v) => setState(() => isActive = v ?? true)),
+        ])),
+        actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancelar')), FilledButton(onPressed: () => Navigator.pop(ctx, {
+          'code': code.text, 'type': type, 'value': double.tryParse(value.text) ?? 0,
+          'minimumPurchase': double.tryParse(minimum.text) ?? 0,
+          'maxUses': maxUses.text.trim().isEmpty ? null : int.tryParse(maxUses.text),
+          'isActive': isActive,
+        }), child: const Text('Guardar'))],
+      )),
+    );
+    if (result != null && mounted) {
+      final error = await admin.saveCoupon(id: existing?.id, payload: result);
+      if (error != null && mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(error)));
+    }
+  }
 
   @override
   void didChangeDependencies() {
@@ -242,6 +279,11 @@ class _AdminViewState extends State<AdminView> {
                             icon: const Icon(Icons.schedule_outlined, size: 16),
                             label: const Text('+ Nueva Función'),
                           ),
+                          OutlinedButton.icon(
+                            onPressed: () => _couponForm(context, admin),
+                            icon: const Icon(Icons.discount_outlined, size: 16),
+                            label: const Text('+ Cupón'),
+                          ),
                         ],
                       ),
                     ],
@@ -289,6 +331,21 @@ class _AdminViewState extends State<AdminView> {
                         );
                       },
                     ),
+                  const SizedBox(height: AppSpacing.lg),
+                  Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
+                    Text('Cupones y promociones (${admin.coupons.length})', style: theme.textTheme.titleLarge),
+                    TextButton.icon(onPressed: () => _couponForm(context, admin), icon: const Icon(Icons.add), label: const Text('Crear')),
+                  ]),
+                  ...admin.coupons.map((c) => Card(child: ListTile(
+                    dense: true,
+                    title: Text(c.code),
+                    subtitle: Text('${c.type == 'percentage' ? '${c.value}%' : '\$${c.value.toStringAsFixed(2)}'} · Usos ${c.usedCount}${c.maxUses == null ? '' : '/${c.maxUses}'}'),
+                    leading: Icon(c.isActive ? Icons.check_circle_outline : Icons.pause_circle_outline, color: c.isActive ? AppColors.success : Colors.grey),
+                    trailing: Wrap(children: [
+                      IconButton(icon: const Icon(Icons.edit_outlined), onPressed: () => _couponForm(context, admin, c)),
+                      IconButton(icon: const Icon(Icons.delete_outline, color: AppColors.error), onPressed: () => _confirmDelete(c.code, () => admin.deleteCoupon(c.id))),
+                    ]),
+                  )),),
                   const SizedBox(height: AppSpacing.lg),
                   Text(
                     'Importar desde TMDB',

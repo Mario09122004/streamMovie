@@ -16,3 +16,13 @@ export const loginValidator = vine.compile(
   })
 )
 
+export const requestPasswordResetValidator = vine.compile(
+  vine.object({ email: vine.string().trim().email().maxLength(254) })
+)
+
+export const resetPasswordValidator = vine.compile(
+  vine.object({
+    token: vine.string().trim().minLength(32).maxLength(128),
+    password: vine.string().minLength(6).maxLength(100),
+  })
+)

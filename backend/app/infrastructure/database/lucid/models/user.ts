@@ -21,6 +21,12 @@ export default class User extends BaseModel {
   @column({ serializeAs: null })
   declare password: string
 
+  @column({ serializeAs: null })
+  declare passwordResetTokenHash: string | null
+
+  @column.dateTime({ serializeAs: null })
+  declare passwordResetExpiresAt: DateTime | null
+
   @column()
   declare role: UserRole
 
@@ -68,4 +74,3 @@ export default class User extends BaseModel {
 
   static accessTokens = DbAccessTokensProvider.forModel(User, { expiresIn: '7 days' })
 }
-

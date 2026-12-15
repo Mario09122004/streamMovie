@@ -35,4 +35,9 @@ export default await Env.create(new URL('../', import.meta.url), {
   |----------------------------------------------------------
   */
   TMDB_API_KEY: Env.schema.string.optional(),
+  MAIL_PROVIDER: Env.schema.string.optional(),
+  MAIL_API_KEY: Env.schema.string.optional(),
+  MAIL_FROM_EMAIL: Env.schema.string.optional(),
+  MAIL_FROM_NAME: Env.schema.string.optional(),
+  FRONTEND_URL: Env.schema.string.optional(),
 })

@@ -1,4 +1,5 @@
 import User from '#models/user'
+import { DateTime } from 'luxon'
 import type {
   UserCredentialsRecord,
   UserEntity,
@@ -50,9 +51,39 @@ export class LucidUserRepository implements UserRepositoryPort {
     return toUserEntity(user)
   }
 
+  async setPasswordResetToken(userId: number, tokenHash: string, expiresAt: Date): Promise<void> {
+    const user = await User.find(userId)
+    if (!user) return
+    user.passwordResetTokenHash = tokenHash
+    user.passwordResetExpiresAt = DateTime.fromJSDate(expiresAt)
+    await user.save()
+  }
+
+  async findByPasswordResetTokenHash(tokenHash: string): Promise<{ id: number; email: string } | null> {
+    const user = await User.query()
+      .where('password_reset_token_hash', tokenHash)
+      .where('password_reset_expires_at', '>', DateTime.now().toSQL()!)
+      .first()
+    return user ? { id: user.id, email: user.email } : null
+  }
+
+  async updatePassword(userId: number, passwordHash: string): Promise<void> {
+    const user = await User.find(userId)
+    if (!user) return
+    user.password = passwordHash
+    await user.save()
+  }
+
+  async clearPasswordResetToken(userId: number): Promise<void> {
+    const user = await User.find(userId)
+    if (!user) return
+    user.passwordResetTokenHash = null
+    user.passwordResetExpiresAt = null
+    await user.save()
+  }
+
   async countAll(): Promise<number> {
     const row = await User.query().count('* as total').first()
     return Number(row?.$extras.total ?? 0)
   }
 }
-

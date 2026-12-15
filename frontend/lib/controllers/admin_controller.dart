@@ -6,6 +6,7 @@ import '../core/network/api_client.dart';
 import '../models/event_model.dart';
 import '../models/movie_model.dart';
 import '../models/ticket_validation_result.dart';
+import '../models/coupon_model.dart';
 import '../services/admin_service.dart';
 import '../services/movies_service.dart';
 
@@ -40,6 +41,8 @@ class AdminController extends ChangeNotifier {
   String? get errorMessage => _errorMessage;
   TicketValidationResult? get lastValidationResult => _lastValidationResult;
   String? get validationError => _validationError;
+  List<CouponModel> _coupons = [];
+  List<CouponModel> get coupons => _coupons;
 
   Future<void> loadStats() async {
     _isLoading = true;
@@ -52,12 +55,35 @@ class AdminController extends ChangeNotifier {
       ]);
       _catalog = [...lists[0], ...lists[1]];
       _events = await _service.getEvents();
+      _coupons = await _service.getCoupons();
     } catch (_) {
       // Handled silently on stats
     } finally {
       _isLoading = false;
       notifyListeners();
     }
+  }
+
+  Future<String?> saveCoupon({int? id, required Map<String, dynamic> payload}) async {
+    try {
+      if (id == null) {
+        await _service.createCoupon(payload);
+      } else {
+        await _service.updateCoupon(id, payload);
+      }
+      _coupons = await _service.getCoupons();
+      notifyListeners();
+      return null;
+    } on ApiException catch (e) { return e.message; }
+  }
+
+  Future<String?> deleteCoupon(int id) async {
+    try {
+      await _service.deleteCoupon(id);
+      _coupons = await _service.getCoupons();
+      notifyListeners();
+      return null;
+    } on ApiException catch (e) { return e.message; }
   }
 
   Future<void> searchTmdb(String query) async {
@@ -249,4 +275,3 @@ class AdminController extends ChangeNotifier {
     }
   }
 }
-

@@ -25,6 +25,9 @@ export default class Reservation extends BaseModel {
   @column()
   declare reservationCode: string
 
+  @column()
+  declare couponCode: string | null
+
   @column({ consume: (v: unknown) => (v === null || v === undefined ? 0 : Number(v)) })
   declare totalAmount: number
 
